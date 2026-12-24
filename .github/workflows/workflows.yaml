@@ -1,0 +1,30 @@
+name: Workflow Audit
+on:
+  pull_request:
+    branches: ["main"]
+    paths: &paths
+      - ".github/workflows/**"
+      - "makefile"
+  push:
+    branches: ["main"]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-pins:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # ratchet:actions/checkout@v6
+
+      - name: Check for unpinned actions
+        run: |
+          make ensure-bin-dir
+          make install-ratchet
+          make ratchet-check

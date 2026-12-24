@@ -313,7 +313,6 @@ mod tests {
             .update_one(
                 UpdateCardUseParam {
                     status: "done".to_string(),
-                    ..Default::default()
                 },
                 CardDomParam {
                     id: Some(1),

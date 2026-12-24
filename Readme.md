@@ -76,7 +76,7 @@ The `makefile` provides several commands to streamline development:
 - **`make clean`**: Clean up build artifacts and tools.
 
 ### Code Quality
-- **`make lint`**: Run clippy lints (`cargo clippy -- -D warnings`).
+- **`make lint`**: Run clippy lints (`cargo clippy --all-targets -- -D warnings`).
 - **`make format`**: Format code using nightly rustfmt (`cargo +nightly fmt`).
 - **`make format-check`**: Check code formatting without modifying files.
 - **`make sort`**: Sort dependencies in `Cargo.toml`.

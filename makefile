@@ -141,7 +141,7 @@ edit-conf-%:
 
 conf-local: edit-conf-local
 conf-staging: edit-conf-staging
-conf-prod: edit-conf-prod
+conf-prod: edit-conf-production
 
 .PHONY: ratchet-update ratchet-check ratchet-upgrade ratchet-unpin
 
@@ -175,7 +175,7 @@ ratchet-unpin:
 
 .PHONY: lint
 lint:
-	cargo clippy -- -D warnings
+	cargo clippy --all-targets -- -D warnings
 
 .PHONY: format
 format:

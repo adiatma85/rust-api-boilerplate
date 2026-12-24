@@ -191,7 +191,7 @@ mod tests {
             .await;
 
         match result {
-            Err(AppCode::NotFound) => assert!(true),
+            Err(AppCode::NotFound) => {}
             _ => panic!("Expected AppCode::NotFound, got {:?}", result),
         }
     }
@@ -221,7 +221,7 @@ mod tests {
             .await;
 
         match result {
-            Err(AppCode::Unauthorized) => assert!(true),
+            Err(AppCode::Unauthorized) => {}
             _ => panic!("Expected AppCode::Unauthorized, got {:?}", result),
         }
     }
