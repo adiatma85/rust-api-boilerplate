@@ -24,8 +24,6 @@ pub trait UserDomainTrait: Send + Sync {
 // 1. The Struct holding the DB Connection
 pub struct UserDomainImpl {
     db: Arc<DatabaseConnection>,
-    // In below, we can add many of the things in here such as redis cache, logs, or anything else
-    // But it will big chance that this actually need a redis instead
 }
 
 pub struct InitParam {
