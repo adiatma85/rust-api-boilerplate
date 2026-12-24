@@ -51,6 +51,7 @@ pub struct Pagination {
 pub enum AppCode {
     Unauthorized,
     NotFound,
+    Conflict,
     InternalServerError(String),
     // Add more as needed
 }
@@ -60,6 +61,7 @@ impl From<AppError> for AppCode {
     fn from(err: AppError) -> Self {
         match err {
             AppError::NotFound => AppCode::NotFound,
+            AppError::Conflict => AppCode::Conflict,
             AppError::InternalServerError(err) => AppCode::InternalServerError(err),
         }
     }
@@ -72,6 +74,7 @@ impl From<AppCode> for Problem {
                 Self::new(StatusCode::UNAUTHORIZED, "Invalid email, password or token")
             }
             AppCode::NotFound => Self::new(StatusCode::NOT_FOUND, "Resource not found"),
+            AppCode::Conflict => Self::new(StatusCode::CONFLICT, "Resource already exists"),
             // The cause can hold SQL, so it goes to the log and not to the client
             AppCode::InternalServerError(cause) => {
                 tracing::error!("internal server error: {cause}");

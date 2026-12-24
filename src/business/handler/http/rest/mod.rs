@@ -25,7 +25,7 @@ use crate::{
                 create_card_handler, delete_card_handler, get_card_handler, get_card_list_handler,
                 update_card_status_handler,
             },
-            user::{create_user_handler, get_user_list_handler, login_handler},
+            user::{create_user_handler, get_current_user_handler, login_handler},
             util::ping_handler,
         },
     },
@@ -112,10 +112,10 @@ fn v1_protected_routes(state: AppState) -> ApiRouter<AppState> {
     let routes = ApiRouter::new()
         // User Group
         .api_route(
-            "/users",
+            "/users/me",
             get_with(
-                get_user_list_handler,
-                docs("list-users", "Users", "List users"),
+                get_current_user_handler,
+                docs("get-current-user", "Users", "Get your account"),
             ),
         )
         // Card Group
@@ -168,7 +168,7 @@ mod tests {
     use crate::{
         business::{
             domain::{Domain, card::MockCardDomainTrait, user::MockUserDomainTrait},
-            entity::{auth::Claims, card, error::AppError, response::Pagination},
+            entity::{auth::Claims, card, error::AppError, response::Pagination, user},
             usecase,
         },
         state::AppStateInitParam,
@@ -177,9 +177,13 @@ mod tests {
     const SECRET: &str = "test-secret";
 
     fn app(card: MockCardDomainTrait) -> Router {
+        app_with_users(card, MockUserDomainTrait::new())
+    }
+
+    fn app_with_users(card: MockCardDomainTrait, user: MockUserDomainTrait) -> Router {
         let domain = Domain {
             card: Arc::new(card),
-            user: Arc::new(MockUserDomainTrait::new()),
+            user: Arc::new(user),
         };
         init_route(AppState::new(AppStateInitParam {
             secret_key: SECRET.to_string(),
@@ -272,7 +276,7 @@ mod tests {
                 "get /api/v1/cards list-cards true",
                 "get /api/v1/cards/{id} get-card true",
                 "get /api/v1/ping ping false",
-                "get /api/v1/users list-users true",
+                "get /api/v1/users/me get-current-user true",
                 "post /api/v1/cards create-card true",
                 "post /api/v1/login login false",
                 "post /api/v1/register register false",
@@ -433,5 +437,43 @@ mod tests {
             assert_eq!(res["status"], want);
             assert!(!res.to_string().contains("SELECT"), "{res}");
         }
+    }
+
+    #[tokio::test]
+    async fn current_user_comes_from_the_token() {
+        let mut users = MockUserDomainTrait::new();
+        users
+            .expect_get_one()
+            .withf(|p| p.id == Some(7))
+            .returning(|_| {
+                Ok(user::Model {
+                    id: 7,
+                    email: "a@example.com".to_string(),
+                    name: "A".to_string(),
+                    hashed_password: "secret-hash".to_string(),
+                    status: 1,
+                    created_at: Utc::now(),
+                    updated_at: Utc::now(),
+                })
+            });
+
+        let app = app_with_users(MockCardDomainTrait::new(), users);
+        let (status, _, res) = send(app, request("GET", "/api/v1/users/me", None)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            res["data"],
+            json!({ "id": 7, "email": "a@example.com", "name": "A" })
+        );
+    }
+
+    #[tokio::test]
+    async fn registering_a_taken_email_is_a_conflict() {
+        let mut users = MockUserDomainTrait::new();
+        users.expect_create().returning(|_| Err(AppError::Conflict));
+
+        let body = json!({ "name": "A", "email": "a@example.com", "password": "password-1" });
+        let app = app_with_users(MockCardDomainTrait::new(), users);
+        let (status, _, res) = send(app, request("POST", "/api/v1/register", Some(body))).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{res}");
     }
 }

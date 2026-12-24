@@ -5,10 +5,9 @@ use sea_orm::{ActiveValue::Set, DatabaseConnection};
 use tracing::{debug, error, info};
 
 use crate::business::{
-    domain::helper::{create_one, fetch_list, fetch_one},
+    domain::helper::{create_one, fetch_one},
     entity::{
         error::AppError,
-        response::Pagination,
         user::{self, CreateUserDomParam, UserDomParam},
     },
 };
@@ -19,10 +18,6 @@ use crate::business::{
 #[async_trait]
 pub trait UserDomainTrait: Send + Sync {
     async fn create(&self, params: CreateUserDomParam) -> Result<user::Model, AppError>;
-    async fn get_list(
-        &self,
-        params: UserDomParam,
-    ) -> Result<(Vec<user::Model>, Pagination), AppError>;
     async fn get_one(&self, params: UserDomParam) -> Result<user::Model, AppError>;
 }
 
@@ -69,24 +64,6 @@ impl UserDomainTrait for UserDomainImpl {
         );
 
         Ok(result)
-    }
-
-    async fn get_list(
-        &self,
-        params: UserDomParam,
-    ) -> Result<(Vec<user::Model>, Pagination), AppError> {
-        debug!("get user list request: {:?}", params);
-
-        let (users, pagination) = fetch_list::<user::Entity, _, _>(&self.db, params)
-            .await
-            .map_err(|e| {
-                error!("failed to get user list: error={:?}", e);
-                AppError::from(e)
-            })?;
-
-        debug!("user list retrieved: {} users", pagination.current_elements);
-
-        Ok((users, pagination))
     }
 
     async fn get_one(&self, params: UserDomParam) -> Result<user::Model, AppError> {

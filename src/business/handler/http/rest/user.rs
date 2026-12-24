@@ -3,11 +3,10 @@ use axum::{Extension, extract::State};
 use crate::{
     business::{
         entity::{
-            auth,
+            auth::{self, Claims},
             response::AppCode,
             user::{
-                CreateUserUseParam, LoginRequest, LoginResponse, RegisterRequest, UserDomParam,
-                UserUseResponse,
+                CreateUserUseParam, LoginRequest, LoginResponse, RegisterRequest, UserUseResponse,
             },
         },
         handler::http::middleware::context::{Created, Reply, RequestContext},
@@ -29,10 +28,7 @@ pub async fn create_user_handler(
     };
 
     let user = state.usecase.user.create_user(params).await?;
-    Ok(ctx.reply(UserUseResponse {
-        id: Some(user.id),
-        email: Some(user.email),
-    }))
+    Ok(ctx.reply(user.into()))
 }
 
 pub async fn login_handler(
@@ -58,11 +54,11 @@ pub async fn login_handler(
     Ok(ctx.reply(LoginResponse { token }))
 }
 
-// This is just for the testing purpose
-pub async fn get_user_list_handler(
+pub async fn get_current_user_handler(
     State(state): State<AppState>,
+    Extension(user): Extension<Claims>,
     Extension(ctx): Extension<RequestContext>,
-) -> Result<Reply<Vec<UserUseResponse>>, Problem> {
-    let (users, pagination) = state.usecase.user.get_list(UserDomParam::default()).await?;
-    Ok(ctx.reply(users).paginated(pagination))
+) -> Result<Reply<UserUseResponse>, Problem> {
+    let user = state.usecase.user.get(user.user_id).await?;
+    Ok(ctx.reply(user.into()))
 }

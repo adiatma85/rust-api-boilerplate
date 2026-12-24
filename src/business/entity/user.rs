@@ -2,10 +2,7 @@ use schemars::JsonSchema;
 use sea_orm::{Condition, IntoActiveModel, entity::prelude::*};
 use serde::{Deserialize, Serialize};
 
-use crate::business::entity::{
-    Filterable,
-    util::{Paginatable, PaginationParams},
-};
+use crate::business::entity::Filterable;
 
 // --- Model for the Database ---
 
@@ -44,7 +41,6 @@ pub struct UserDomParam {
     pub id: Option<i32>,
     pub ids: Option<Vec<i32>>,
     pub email_eq: Option<String>,
-    pub pagination: PaginationParams,
 }
 
 // --- Structs that used in the usecase ---
@@ -57,8 +53,19 @@ pub struct CreateUserUseParam {
 
 #[derive(Serialize, JsonSchema, Debug)]
 pub struct UserUseResponse {
-    pub id: Option<i32>,
-    pub email: Option<String>,
+    pub id: i32,
+    pub email: String,
+    pub name: String,
+}
+
+impl From<Model> for UserUseResponse {
+    fn from(user: Model) -> Self {
+        Self {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+        }
+    }
 }
 
 // --- Public structs for the Request and Response (DTO) ---
@@ -109,23 +116,6 @@ impl Filterable for UserDomParam {
         }
 
         condition
-    }
-}
-
-// Implement the Trait
-impl Paginatable for UserDomParam {
-    fn get_page(&self) -> u64 {
-        // Default to page 0 or 1 depending on your preference (SeaOrm uses 0-index usually)
-        self.pagination.page.unwrap_or(0)
-    }
-
-    fn get_limit(&self) -> u64 {
-        // Default to 10 if not specified
-        self.pagination.limit.unwrap_or(10)
-    }
-
-    fn is_limit_disabled(&self) -> bool {
-        self.pagination.disable_limit
     }
 }
 
