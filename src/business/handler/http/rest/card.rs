@@ -134,8 +134,8 @@ pub async fn get_card_list_handler(
 
 /// Update card status
 #[utoipa::path(
-    patch, // Using PATCH is standard for partial updates
-    path = "/api/v1/cards/{id}/status",
+    put,
+    path = "/api/v1/cards/{id}",
     tag = "Cards",
     request_body = UpdateCardStatusRequest,
     // Explicitly document the Path ID variable
@@ -153,7 +153,7 @@ pub async fn get_card_list_handler(
 )]
 pub async fn update_card_status_handler(
     State(state): State<AppState>,
-    Path(id): Path<i32>, // Extract ID from URL (/cards/:id/status)
+    Path(id): Path<i32>, // Extract ID from URL (/cards/:id)
     Extension(ctx): Extension<RequestContext>,
     Json(payload): Json<UpdateCardStatusRequest>,
 ) -> impl IntoResponse {
