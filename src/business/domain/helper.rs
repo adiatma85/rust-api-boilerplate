@@ -1,10 +1,12 @@
 use sea_orm::{
-    ActiveModelTrait, DatabaseConnection, EntityTrait, FromQueryResult, IntoActiveModel,
-    PaginatorTrait, QueryFilter,
+    ActiveModelTrait, Condition, DatabaseConnection, EntityTrait, FromQueryResult, IdenStatic,
+    IntoActiveModel, Iterable, Order, PaginatorTrait, PrimaryKeyToColumn, QueryFilter, QueryOrder,
 };
 use tracing::{debug, error, info};
 
-use crate::business::entity::{Filterable, Updatable, response::Pagination, util::Paginatable};
+use crate::business::entity::{
+    Filterable, Sortable, Updatable, response::Pagination, util::Paginatable,
+};
 
 // --- General Helper function is below ---
 
@@ -19,7 +21,7 @@ pub async fn fetch_list<E, M, F>(
 where
     E: EntityTrait<Model = M>,
     M: FromQueryResult + Sized + Send + Sync,
-    F: Filterable + Paginatable, // We now require the Paginatable trait
+    F: Filterable + Paginatable + Sortable<Column = E::Column>,
 {
     debug!("fetch_list query: entity={}", std::any::type_name::<E>());
 
@@ -27,7 +29,13 @@ where
     let condition = filter.to_condition();
 
     // 2. Build Base Query
-    let query = E::find().filter(condition);
+    let mut query = E::find().filter(condition);
+    let mut sort_by = Vec::new();
+    for (column, order) in stable_order::<E>(filter.sort_by()) {
+        let sign = if order == Order::Desc { "-" } else { "" };
+        sort_by.push(format!("{sign}{}", column.as_str()));
+        query = query.order_by(column, order);
+    }
 
     // 3. Handle Branching Logic (Unlimited vs Paginated)
     if filter.is_limit_disabled() {
@@ -48,7 +56,7 @@ where
             current_elements: total_elements,
             total_pages: 1, // Only 1 page exists when limit is disabled
             total_elements,
-            sort_by: vec![],
+            sort_by,
         };
 
         info!(
@@ -94,7 +102,7 @@ where
             current_elements: data.len() as u64,
             total_pages,
             total_elements,
-            sort_by: vec![],
+            sort_by,
         };
 
         info!(
@@ -108,6 +116,37 @@ where
 
         Ok((data, pagination))
     }
+}
+
+// Ends the order with the primary key. Without it, rows that compare equal can
+// repeat or go missing between pages.
+fn stable_order<E: EntityTrait>(mut order: Vec<(E::Column, Order)>) -> Vec<(E::Column, Order)> {
+    for key in E::PrimaryKey::iter() {
+        let key = key.into_column();
+        if !order.iter().any(|(col, _)| col.as_str() == key.as_str()) {
+            order.push((key, Order::Asc));
+        }
+    }
+    order
+}
+
+// For queries that change rows. An empty filter matches every row, so it would
+// change the whole table, or whichever row comes first.
+fn required_condition<E: EntityTrait>(
+    action: &str,
+    filter: &impl Filterable,
+) -> Result<Condition, sea_orm::DbErr> {
+    let condition = filter.to_condition();
+    if condition.is_empty() {
+        error!(
+            "{action} refused, the filter is empty: entity={}",
+            std::any::type_name::<E>()
+        );
+        return Err(sea_orm::DbErr::Custom(format!(
+            "{action} needs at least one filter"
+        )));
+    }
+    Ok(condition)
 }
 
 // Generic function to fetch EXACTLY ONE record
@@ -205,10 +244,12 @@ where
 {
     debug!("update_one query: entity={}", std::any::type_name::<E>());
 
+    let condition = required_condition::<E>("update_one", &filter)?;
+
     // 1. Find the existing record
     // We reuse the logic of "fetch_one" inline here
     let model = E::find()
-        .filter(filter.to_condition())
+        .filter(condition)
         .one(db)
         .await
         .map_err(|e| {
@@ -262,7 +303,7 @@ where
     debug!("update_many query: entity={}", std::any::type_name::<E>());
 
     // 1. Build Condition (WHERE ...)
-    let condition = filter.to_condition();
+    let condition = required_condition::<E>("update_many", &filter)?;
 
     // 2. Convert DTO to ActiveModel (SET ...)
     // This AM should only have 'Set' for fields we are changing.
@@ -301,9 +342,11 @@ where
 {
     debug!("delete_one query: entity={}", std::any::type_name::<E>());
 
+    let condition = required_condition::<E>("delete_one", &filter)?;
+
     // 1. Find the existing record
     let model = E::find()
-        .filter(filter.to_condition())
+        .filter(condition)
         .one(db)
         .await
         .map_err(|e| {
@@ -349,8 +392,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use sea_orm::{
-        ActiveValue::Set, Condition, DatabaseBackend, MockDatabase, MockExecResult,
-        entity::prelude::*,
+        ActiveValue::Set, DatabaseBackend, MockDatabase, MockExecResult, entity::prelude::*,
     };
 
     use super::*; // Import your fetch_list and traits // <-- ADD THIS LINE
@@ -398,6 +440,45 @@ mod tests {
                 condition = condition.add(Column::Name.contains(name));
             }
             condition
+        }
+    }
+
+    impl Sortable for TestFilter {
+        type Column = Column;
+
+        fn sort_by(&self) -> Vec<(Column, Order)> {
+            vec![]
+        }
+    }
+
+    struct SortedFilter {
+        sort_by: Vec<(Column, Order)>,
+        disable_limit: bool,
+    }
+
+    impl Paginatable for SortedFilter {
+        fn get_page(&self) -> u64 {
+            0
+        }
+        fn get_limit(&self) -> u64 {
+            10
+        }
+        fn is_limit_disabled(&self) -> bool {
+            self.disable_limit
+        }
+    }
+
+    impl Filterable for SortedFilter {
+        fn to_condition(&self) -> Condition {
+            Condition::all()
+        }
+    }
+
+    impl Sortable for SortedFilter {
+        type Column = Column;
+
+        fn sort_by(&self) -> Vec<(Column, Order)> {
+            self.sort_by.clone()
         }
     }
 
@@ -730,6 +811,55 @@ mod tests {
         // MySQL Pagination Syntax: LIMIT ? OFFSET ?
         // (Postgres was LIMIT $2 OFFSET $3)
         assert!(fetch_log_str.contains("LIMIT ? OFFSET ?"));
+    }
+
+    #[tokio::test]
+    async fn test_fetch_list_always_has_a_stable_order() {
+        let cases = [
+            (vec![], "ORDER BY `bakery`.`id` ASC", vec!["id"]),
+            (
+                vec![(Column::Profit, Order::Desc), (Column::Name, Order::Asc)],
+                "ORDER BY `bakery`.`profit` DESC, `bakery`.`name` ASC, `bakery`.`id` ASC",
+                vec!["-profit", "name", "id"],
+            ),
+            // The key is already there, so it isn't added again
+            (
+                vec![(Column::Id, Order::Desc)],
+                "ORDER BY `bakery`.`id` DESC",
+                vec!["-id"],
+            ),
+        ];
+
+        for (sort_by, order_by, applied) in cases {
+            for disable_limit in [false, true] {
+                let mut db = MockDatabase::new(DatabaseBackend::MySql);
+                if !disable_limit {
+                    let count = BTreeMap::from([("num_items".to_string(), Value::BigInt(Some(0)))]);
+                    db = db.append_query_results(vec![vec![count]]);
+                }
+                let db = db
+                    .append_query_results(vec![Vec::<Model>::new()])
+                    .into_connection();
+                let filter = SortedFilter {
+                    sort_by: sort_by.clone(),
+                    disable_limit,
+                };
+
+                let (_, pagination) = fetch_list::<Entity, Model, _>(&db, filter)
+                    .await
+                    .expect("Fetch list failed");
+                assert_eq!(pagination.sort_by, applied);
+
+                let log = db.into_transaction_log();
+                let sql = &log.last().expect("no query").statements()[0].sql;
+                let end = if disable_limit {
+                    ""
+                } else {
+                    " LIMIT ? OFFSET ?"
+                };
+                assert!(sql.ends_with(&format!("{order_by}{end}")), "{sql}");
+            }
+        }
     }
 
     #[tokio::test]
@@ -1182,6 +1312,53 @@ mod tests {
         // It should contain the filter condition ("Bad Bakery")
         assert!(sql.contains("WHERE"));
         assert!(sql.contains("Bad Bakery"));
+    }
+
+    #[tokio::test]
+    async fn test_changing_rows_refuses_an_empty_filter() {
+        let empty = || TestFilter {
+            page: 0,
+            limit: 10,
+            disable_limit: false,
+            name_contains: None,
+        };
+        let row = Model {
+            id: 1,
+            name: "Someone else's".to_string(),
+            profit: 1.0,
+        };
+        // The mock has rows to return, so the error can only come from the guard
+        let db = MockDatabase::new(DatabaseBackend::MySql)
+            .append_query_results(vec![vec![row.clone()], vec![row]])
+            .append_exec_results(vec![MockExecResult {
+                last_insert_id: 0,
+                rows_affected: 1,
+            }])
+            .into_connection();
+
+        let updated = update_one::<Entity, ActiveModel, Model, _, _>(
+            &db,
+            empty(),
+            UpdateBakeryParam { new_profit: 0.0 },
+        )
+        .await;
+        let deleted = delete_one::<Entity, ActiveModel, Model, _>(&db, empty()).await;
+        let many = update_many::<Entity, ActiveModel, _, _>(
+            &db,
+            empty(),
+            UpdateProfitParam { new_profit: 0.0 },
+        )
+        .await;
+
+        for (action, err) in [
+            ("update_one", updated.err()),
+            ("delete_one", deleted.err()),
+            ("update_many", many.err()),
+        ] {
+            let want = sea_orm::DbErr::Custom(format!("{action} needs at least one filter"));
+            assert_eq!(err, Some(want));
+        }
+        assert!(db.into_transaction_log().is_empty());
     }
 
     #[tokio::test]
