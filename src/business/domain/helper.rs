@@ -247,6 +247,7 @@ where
 
 // Generic function to UPDATE MULTIPLE records based on a filter
 // Returns the number of rows affected.
+// An empty filter is an error, because it would update the whole table.
 #[allow(dead_code)]
 pub async fn update_many<E, A, F, D>(
     db: &DatabaseConnection,
@@ -263,6 +264,15 @@ where
 
     // 1. Build Condition (WHERE ...)
     let condition = filter.to_condition();
+    if condition.is_empty() {
+        error!(
+            "update_many refused, the filter is empty: entity={}",
+            std::any::type_name::<E>()
+        );
+        return Err(sea_orm::DbErr::Custom(
+            "update_many needs at least one filter".to_string(),
+        ));
+    }
 
     // 2. Convert DTO to ActiveModel (SET ...)
     // This AM should only have 'Set' for fields we are changing.
@@ -1182,6 +1192,31 @@ mod tests {
         // It should contain the filter condition ("Bad Bakery")
         assert!(sql.contains("WHERE"));
         assert!(sql.contains("Bad Bakery"));
+    }
+
+    #[tokio::test]
+    async fn test_update_many_refuses_an_empty_filter() {
+        let filter = TestFilter {
+            page: 0,
+            limit: 10,
+            disable_limit: false,
+            name_contains: None,
+        };
+        let data = UpdateProfitParam { new_profit: 0.0 };
+        // Would succeed if the query was sent
+        let db = MockDatabase::new(DatabaseBackend::MySql)
+            .append_exec_results(vec![MockExecResult {
+                last_insert_id: 0,
+                rows_affected: 5,
+            }])
+            .into_connection();
+
+        let result =
+            update_many::<Entity, ActiveModel, TestFilter, UpdateProfitParam>(&db, filter, data)
+                .await;
+
+        assert!(matches!(result, Err(sea_orm::DbErr::Custom(_))));
+        assert!(db.into_transaction_log().is_empty());
     }
 
     #[tokio::test]
