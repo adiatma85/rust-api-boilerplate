@@ -126,8 +126,31 @@ impl IntoActiveModel<ActiveModel> for CreateUserDomParam {
         ActiveModel {
             email: sea_orm::Set(self.email),
             name: sea_orm::Set(self.name),
+            hashed_password: sea_orm::Set(self.hashed_password),
+            status: sea_orm::Set(1),
             // Don't set ID here, the DB handles auto-increment
             ..Default::default()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sea_orm::ActiveValue::{NotSet, Set};
+
+    use super::*;
+
+    #[test]
+    fn new_user_keeps_every_field_and_starts_active() {
+        let am: ActiveModel = IntoActiveModel::into_active_model(CreateUserDomParam {
+            name: "n".to_string(),
+            email: "e@example.com".to_string(),
+            hashed_password: "hash".to_string(),
+        });
+        assert_eq!(am.id, NotSet);
+        assert_eq!(am.name, Set("n".to_string()));
+        assert_eq!(am.email, Set("e@example.com".to_string()));
+        assert_eq!(am.hashed_password, Set("hash".to_string()));
+        assert_eq!(am.status, Set(1));
     }
 }

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use sea_orm::{ActiveValue::Set, DatabaseConnection};
+use sea_orm::DatabaseConnection;
 use tracing::{debug, error, info};
 
 use crate::business::{
@@ -41,15 +41,7 @@ impl UserDomainTrait for UserDomainImpl {
         let email = params.email.clone();
         debug!("create user attempt: email={}", email);
 
-        let new_user = user::ActiveModel {
-            name: Set(params.name),
-            email: Set(params.email),
-            hashed_password: Set(params.hashed_password),
-            status: Set(1),
-            ..Default::default()
-        };
-
-        let result = create_one::<user::Entity, _, _, _>(&self.db, new_user)
+        let result = create_one::<user::Entity, _, _, _>(&self.db, params)
             .await
             .map_err(|e| {
                 error!("failed to create user: email={}, error={:?}", email, e);
