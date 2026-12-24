@@ -59,15 +59,11 @@ jobs:
       - name: Install Musl Tools
         run: sudo apt-get update && sudo apt-get install -y musl-tools
 
-      # 3. Build Binary & Prepare Config
+      # 3. Build Binary
       - name: Build Rust App
         id: build
-        env:
-          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
         run: |
           git config --global url.git@github.com:.insteadOf https://github.com/
-          make install-tools
-          make decrypt-conf-production
           make build-alpine
 
       # 5. Archive Binary for Release
