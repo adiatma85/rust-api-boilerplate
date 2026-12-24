@@ -58,7 +58,7 @@ async fn main() {
     // 3. Create the State
     let state = state::AppState::new(state::AppStateInitParam {
         secret_key: app_settings.creds.jwt_secret,
-        service_version: app_settings.app_metadata.version.clone(),
+        service_version: env!("CARGO_PKG_VERSION").to_string(),
         usecase,
     });
 
@@ -80,7 +80,7 @@ async fn main() {
 
 fn print_app_info(app_settings: &AppSettings) {
     println!("Application Name: {}", app_settings.app_metadata.name);
-    println!("Application Version: {}", app_settings.app_metadata.version);
+    println!("Application Version: {}", env!("CARGO_PKG_VERSION"));
     println!(
         "Application Description: {}",
         app_settings.app_metadata.description

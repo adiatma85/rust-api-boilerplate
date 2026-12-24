@@ -76,3 +76,17 @@ The `makefile` provides several commands to streamline development:
 - **`make install-tools`**: Install required binaries (age, sops, ratchet) to `./bin`.
 - **`make ratchet-check`**: Check if GitHub Actions workflows are pinned.
 - **`make ratchet-update`**: Pin GitHub Actions workflows to the latest SHAs.
+
+## 🚢 Releasing
+
+`Cargo.toml` holds the version. [release-plz](https://release-plz.dev) keeps it up to date, so don't edit it by hand.
+
+1. Merge pull requests to `main` with [conventional commit](https://www.conventionalcommits.org) titles. Each merge publishes a staging pre-release (`vX.Y.Z-rc.N`).
+2. release-plz opens a release pull request that updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`, and refreshes it as more changes land.
+3. Merge the release pull request to publish. `release.yaml` builds that commit, tags it `vX.Y.Z` and creates the GitHub release and Docker image.
+
+While the version is below 1.0, `fix:` bumps the patch number, and `feat:` or a breaking change bumps the minor number.
+
+**Repository setup:** in Settings → Actions → General, turn on "Allow GitHub Actions to create and approve pull requests". GitHub does not start CI on pull requests opened with the default token. To get CI on the release pull request, add a `RELEASE_PLZ_TOKEN` secret: a fine-grained token with read and write access to Contents and Pull requests.
+
+If a release build fails, run the "release" workflow manually from `main` before merging anything else.
