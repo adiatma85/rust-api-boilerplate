@@ -1,6 +1,6 @@
+use schemars::JsonSchema;
 use sea_orm::{Condition, IntoActiveModel, entity::prelude::*};
 use serde::{Deserialize, Serialize};
-use utoipa::{IntoParams, ToSchema};
 
 use crate::business::entity::{
     Filterable,
@@ -39,15 +39,11 @@ pub struct CreateUserDomParam {
     pub hashed_password: String,
 }
 
-#[derive(Default, Debug, Deserialize, IntoParams)]
+#[derive(Default, Debug)]
 pub struct UserDomParam {
     pub id: Option<i32>,
     pub ids: Option<Vec<i32>>,
     pub email_eq: Option<String>,
-
-    // Flatten allows ?page=1 to work at the root level
-    // instead of ?pagination[page]=1
-    #[serde(flatten)]
     pub pagination: PaginationParams,
 }
 
@@ -59,7 +55,7 @@ pub struct CreateUserUseParam {
     pub password: String,
 }
 
-#[derive(Serialize, ToSchema, Debug)]
+#[derive(Serialize, JsonSchema, Debug)]
 pub struct UserUseResponse {
     pub id: Option<i32>,
     pub email: Option<String>,
@@ -67,20 +63,23 @@ pub struct UserUseResponse {
 
 // --- Public structs for the Request and Response (DTO) ---
 
-#[derive(Deserialize, ToSchema)]
+#[derive(Deserialize, JsonSchema)]
 pub struct RegisterRequest {
+    #[schemars(length(min = 1, max = 255))]
     pub name: String,
+    #[schemars(email, length(max = 255))]
     pub email: String,
+    #[schemars(length(min = 8))]
     pub password: String,
 }
 
-#[derive(Deserialize, ToSchema)]
+#[derive(Deserialize, JsonSchema)]
 pub struct LoginRequest {
     pub email: String,
     pub password: String,
 }
 
-#[derive(Serialize, ToSchema)]
+#[derive(Serialize, JsonSchema)]
 pub struct LoginResponse {
     pub token: String,
 }

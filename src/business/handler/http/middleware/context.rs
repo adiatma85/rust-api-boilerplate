@@ -1,16 +1,21 @@
 use std::time::Instant;
 
+use aide::{generate::GenContext, openapi::Operation, operation::OperationOutput};
 use axum::{
+    Json,
     extract::{Request, State},
+    http::{HeaderName, HeaderValue, StatusCode},
     middleware::Next,
     response::{IntoResponse, Response},
 };
+use chrono::Utc;
+use schemars::JsonSchema;
 use serde::Serialize;
 use tracing::{Instrument, field, info_span};
 use uuid::Uuid;
 
 use crate::{
-    business::entity::response::{ApiResponse, AppCode, Pagination},
+    business::entity::response::{ApiResponse, Message, Metadata, Pagination},
     state::AppState,
 };
 
@@ -23,39 +28,72 @@ pub struct RequestContext {
     pub method: String,
 }
 
+/// A success response with status `STATUS`, wrapped in the standard envelope
+pub struct Reply<T, const STATUS: u16 = 200>(ApiResponse<T>);
+
+pub type Created<T> = Reply<T, 201>;
+
 impl RequestContext {
-    // Helper 1: Success Response
-    pub fn success<T>(self, code: AppCode, data: T, pagination: Option<Pagination>) -> Response
-    where
-        T: Serialize,
-    {
-        ApiResponse::new(
-            code,
+    /// Wraps `data` in the standard envelope. The status comes from the
+    /// handler's return type.
+    pub fn reply<T, const STATUS: u16>(&self, data: T) -> Reply<T, STATUS> {
+        let status = StatusCode::from_u16(STATUS).expect("valid status code");
+        let reason = status.canonical_reason().unwrap_or("Unknown");
+
+        Reply(ApiResponse {
+            message: Message {
+                title: reason.to_string(),
+                body: "Request successful".to_string(),
+            },
+            metadata: Metadata {
+                path: self.path.clone(),
+                status_code: STATUS,
+                status: reason.to_string(),
+                message: format!("{} {} [{STATUS}] {reason}", self.method, self.path),
+                timestamp: Utc::now().to_rfc3339(),
+                request_id: self.request_id.clone(),
+                time_elapsed: format!("{:?}", self.start_time.elapsed()),
+            },
             data,
-            pagination,
-            &self.path,
-            &self.method,
-            &self.request_id,
-            self.start_time,
-        )
-        .into_response()
+            pagination: None,
+        })
+    }
+}
+
+impl<T, const STATUS: u16> Reply<T, STATUS> {
+    pub fn paginated(mut self, pagination: Pagination) -> Self {
+        self.0.pagination = Some(pagination);
+        self
+    }
+}
+
+impl<T: Serialize, const STATUS: u16> IntoResponse for Reply<T, STATUS> {
+    fn into_response(self) -> Response {
+        let status = StatusCode::from_u16(STATUS).expect("valid status code");
+        (status, Json(self.0)).into_response()
+    }
+}
+
+impl<T: JsonSchema, const STATUS: u16> OperationOutput for Reply<T, STATUS> {
+    type Inner = ApiResponse<T>;
+
+    fn operation_response(
+        ctx: &mut GenContext,
+        op: &mut Operation,
+    ) -> Option<aide::openapi::Response> {
+        let mut res = Json::<ApiResponse<T>>::operation_response(ctx, op)?;
+        res.description = "Success".to_string();
+        Some(res)
     }
 
-    // Helper 2: Error Response (Generic)
-    // We use "()" as the data type because errors usually don't have data payload
-    pub fn error(self, code: AppCode, message: String) -> Response {
-        // You might need to adjust ApiResponse to accept String data or handle errors specifically
-        // But assuming your ApiResponse is flexible:
-        ApiResponse::new(
-            code,
-            message, // or however you structure error bodies
-            None,
-            &self.path,
-            &self.method,
-            &self.request_id,
-            self.start_time,
-        )
-        .into_response()
+    fn inferred_responses(
+        ctx: &mut GenContext,
+        op: &mut Operation,
+    ) -> Vec<(Option<u16>, aide::openapi::Response)> {
+        Self::operation_response(ctx, op)
+            .map(|res| (Some(STATUS), res))
+            .into_iter()
+            .collect()
     }
 }
 
@@ -92,5 +130,11 @@ pub async fn context_middleware(
         service_version = %state.service_version,
     );
 
-    next.run(req).instrument(span).await
+    let mut res = next.run(req).instrument(span).await;
+    // Errors have no metadata block, so every response carries the id here
+    if let Ok(id) = HeaderValue::from_str(&request_id) {
+        res.headers_mut()
+            .insert(HeaderName::from_static("x-request-id"), id);
+    }
+    res
 }

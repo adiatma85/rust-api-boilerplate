@@ -1,13 +1,11 @@
+use schemars::JsonSchema;
 use sea_orm::{Condition, IntoActiveModel, entity::prelude::*};
 use serde::{Deserialize, Serialize};
-use utoipa::{IntoParams, ToSchema};
 
 use crate::business::entity::{
     Filterable, Updatable, card,
     util::{Paginatable, PaginationParams},
 };
-
-const DEFAULT_CARD_STATUS: &str = "todo";
 
 // --- Model for the Database ---
 
@@ -55,20 +53,12 @@ pub struct CreateCardDomParam {
     pub user_id: i32,
 }
 
-#[derive(Default, Debug, Deserialize, IntoParams, PartialEq)]
-#[into_params(parameter_in = Query)]
+#[derive(Default, Debug, PartialEq)]
 pub struct CardDomParam {
     pub id: Option<i32>,
     pub ids: Option<Vec<i32>>,
-    // Set from the token by the handler, never from the query string
-    #[serde(skip)]
     pub user_id: Option<i32>,
     // --- Other attributes is not added in here for now
-
-    // Flatten allows ?page=1 to work at the root level
-    // instead of ?pagination[page]=1
-    // #[serde(flatten)]
-    #[serde(skip)]
     pub pagination: PaginationParams,
 }
 
@@ -95,15 +85,74 @@ pub struct UpdateCardUseParam {
 
 // --- Public structs for the Request and Response (DTO) ---
 
-#[derive(Deserialize, ToSchema)]
+#[derive(Deserialize, JsonSchema)]
 pub struct CreateCardRequest {
+    #[schemars(length(min = 1, max = 255))]
     pub title: String,
     pub description: Option<String>,
 }
 
-#[derive(Deserialize, ToSchema)]
+#[derive(Deserialize, JsonSchema)]
 pub struct UpdateCardStatusRequest {
+    pub status: CardStatus,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum CardStatus {
+    Todo,
+    InProgress,
+    Done,
+}
+
+impl CardStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Todo => "todo",
+            Self::InProgress => "in-progress",
+            Self::Done => "done",
+        }
+    }
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct CardPath {
+    /// Card ID
+    pub id: i32,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct ListCardsQuery {
+    /// Only the card with this ID
+    pub id: Option<i32>,
+    /// Only cards with these IDs
+    pub ids: Option<Vec<i32>>,
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct CardResponse {
+    pub id: i32,
+    pub title: String,
+    pub description: Option<String>,
+    /// `todo`, `in-progress` or `done`
     pub status: String,
+    pub created_at: DateTimeUtc,
+    pub updated_at: DateTimeUtc,
+}
+
+impl From<Model> for CardResponse {
+    fn from(card: Model) -> Self {
+        Self {
+            id: card.id,
+            title: card.title,
+            description: card.description,
+            status: card.card_status,
+            created_at: card.created_at,
+            updated_at: card.updated_at,
+        }
+    }
 }
 
 // --- Helper implementation is in below ---
@@ -117,7 +166,7 @@ impl IntoActiveModel<ActiveModel> for CreateCardDomParam {
             description: sea_orm::Set(self.description),
             user_id: sea_orm::Set(self.user_id),
             // The column has no default, and Model can't decode a NULL status
-            card_status: sea_orm::Set(DEFAULT_CARD_STATUS.to_string()),
+            card_status: sea_orm::Set(CardStatus::Todo.as_str().to_string()),
             // Don't set ID here, the DB handles auto-increment
             ..Default::default()
         }

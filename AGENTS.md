@@ -22,4 +22,4 @@ Layered Rust/Axum REST API with SeaORM (MySQL). Structure:
 - Rust 2024 edition, format with nightly rustfmt
 - Imports: group by std → external → crate (see `rustfmt.toml`)
 - Use `thiserror` for error types, `async-trait` for async traits
-- API docs via `utoipa` + Swagger UI
+- API docs and request validation come from handler types via `src/openapi/` (see the `openapi-docs` skill)
