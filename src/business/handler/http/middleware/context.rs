@@ -113,24 +113,26 @@ pub async fn context_middleware(
         .unwrap_or("")
         .to_string();
 
-    let ctx = RequestContext {
-        request_id: request_id.clone(),
-        start_time,
-        path,
-        method,
-    };
-
-    req.extensions_mut().insert(ctx);
-
     let span = info_span!(
         "request",
         request_id = %request_id,
+        method = %method,
+        path = %path,
+        status = field::Empty,
         user_agent = %user_agent,
         user_id = field::Empty,
         service_version = %state.service_version,
     );
 
-    let mut res = next.run(req).instrument(span).await;
+    req.extensions_mut().insert(RequestContext {
+        request_id: request_id.clone(),
+        start_time,
+        path,
+        method,
+    });
+
+    let mut res = next.run(req).instrument(span.clone()).await;
+    span.record("status", res.status().as_u16());
     // Errors have no metadata block, so every response carries the id here
     if let Ok(id) = HeaderValue::from_str(&request_id) {
         res.headers_mut()
