@@ -153,7 +153,10 @@ fn v1_protected_routes(state: AppState) -> ApiRouter<AppState> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::{
+        io,
+        sync::{Arc, Mutex},
+    };
 
     use axum::{
         body::{Body, to_bytes},
@@ -163,6 +166,8 @@ mod tests {
     use jsonwebtoken::{EncodingKey, Header, encode};
     use serde_json::{Value, json};
     use tower::ServiceExt;
+    use tracing::level_filters::LevelFilter;
+    use tracing_subscriber::fmt::format::FmtSpan;
 
     use super::*;
     use crate::{
@@ -181,6 +186,19 @@ mod tests {
     };
 
     const SECRET: &str = "test-secret";
+
+    #[derive(Clone, Default)]
+    struct LogBuffer(Arc<Mutex<Vec<u8>>>);
+
+    impl io::Write for LogBuffer {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().write(buf)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
 
     fn app(card: MockCardDomainTrait) -> Router {
         app_with_users(card, MockUserDomainTrait::new())
@@ -491,5 +509,43 @@ mod tests {
         let app = app_with_users(MockCardDomainTrait::new(), users);
         let (status, _, res) = send(app, request("POST", "/api/v1/register", Some(body))).await;
         assert_eq!(status, StatusCode::CONFLICT, "{res}");
+    }
+
+    #[tokio::test]
+    async fn request_span_logs_method_path_and_status() {
+        // With only one subscriber, tracing lets a parallel test, which has none,
+        // disable the span for the whole process. A second one prevents that.
+        let _second = tracing::Dispatch::new(
+            tracing_subscriber::fmt()
+                .with_max_level(LevelFilter::OFF)
+                .finish(),
+        );
+
+        let log = LogBuffer::default();
+        let writer = log.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .json()
+            .with_span_events(FmtSpan::CLOSE)
+            .with_writer(move || writer.clone())
+            .finish();
+        let _guard = tracing::subscriber::set_default(subscriber);
+
+        let req = Request::get("/api/v1/missing?token=secret")
+            .body(Body::empty())
+            .unwrap();
+        send(app(MockCardDomainTrait::new()), req).await;
+
+        let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+        let close: Value = log
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .find(|line: &Value| {
+                line["fields"]["message"] == "close" && line["span"]["name"] == "request"
+            })
+            .expect("the request span is logged when it closes");
+        assert_eq!(close["span"]["method"], "GET");
+        // The query string can hold secrets, so it stays out of the log
+        assert_eq!(close["span"]["path"], "/api/v1/missing");
+        assert_eq!(close["span"]["status"], 404);
     }
 }
