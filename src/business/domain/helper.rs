@@ -1,5 +1,5 @@
 use sea_orm::{
-    ActiveModelTrait, DatabaseConnection, EntityTrait, FromQueryResult, IdenStatic,
+    ActiveModelTrait, Condition, DatabaseConnection, EntityTrait, FromQueryResult, IdenStatic,
     IntoActiveModel, Iterable, Order, PaginatorTrait, PrimaryKeyToColumn, QueryFilter, QueryOrder,
 };
 use tracing::{debug, error, info};
@@ -130,6 +130,25 @@ fn stable_order<E: EntityTrait>(mut order: Vec<(E::Column, Order)>) -> Vec<(E::C
     order
 }
 
+// For queries that change rows. An empty filter matches every row, so it would
+// change the whole table, or whichever row comes first.
+fn required_condition<E: EntityTrait>(
+    action: &str,
+    filter: &impl Filterable,
+) -> Result<Condition, sea_orm::DbErr> {
+    let condition = filter.to_condition();
+    if condition.is_empty() {
+        error!(
+            "{action} refused, the filter is empty: entity={}",
+            std::any::type_name::<E>()
+        );
+        return Err(sea_orm::DbErr::Custom(format!(
+            "{action} needs at least one filter"
+        )));
+    }
+    Ok(condition)
+}
+
 // Generic function to fetch EXACTLY ONE record
 pub async fn fetch_one<E, M, F>(db: &DatabaseConnection, filter: F) -> Result<M, sea_orm::DbErr>
 where
@@ -225,10 +244,12 @@ where
 {
     debug!("update_one query: entity={}", std::any::type_name::<E>());
 
+    let condition = required_condition::<E>("update_one", &filter)?;
+
     // 1. Find the existing record
     // We reuse the logic of "fetch_one" inline here
     let model = E::find()
-        .filter(filter.to_condition())
+        .filter(condition)
         .one(db)
         .await
         .map_err(|e| {
@@ -267,7 +288,6 @@ where
 
 // Generic function to UPDATE MULTIPLE records based on a filter
 // Returns the number of rows affected.
-// An empty filter is an error, because it would update the whole table.
 #[allow(dead_code)]
 pub async fn update_many<E, A, F, D>(
     db: &DatabaseConnection,
@@ -283,16 +303,7 @@ where
     debug!("update_many query: entity={}", std::any::type_name::<E>());
 
     // 1. Build Condition (WHERE ...)
-    let condition = filter.to_condition();
-    if condition.is_empty() {
-        error!(
-            "update_many refused, the filter is empty: entity={}",
-            std::any::type_name::<E>()
-        );
-        return Err(sea_orm::DbErr::Custom(
-            "update_many needs at least one filter".to_string(),
-        ));
-    }
+    let condition = required_condition::<E>("update_many", &filter)?;
 
     // 2. Convert DTO to ActiveModel (SET ...)
     // This AM should only have 'Set' for fields we are changing.
@@ -331,9 +342,11 @@ where
 {
     debug!("delete_one query: entity={}", std::any::type_name::<E>());
 
+    let condition = required_condition::<E>("delete_one", &filter)?;
+
     // 1. Find the existing record
     let model = E::find()
-        .filter(filter.to_condition())
+        .filter(condition)
         .one(db)
         .await
         .map_err(|e| {
@@ -379,8 +392,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use sea_orm::{
-        ActiveValue::Set, Condition, DatabaseBackend, MockDatabase, MockExecResult,
-        entity::prelude::*,
+        ActiveValue::Set, DatabaseBackend, MockDatabase, MockExecResult, entity::prelude::*,
     };
 
     use super::*; // Import your fetch_list and traits // <-- ADD THIS LINE
@@ -1303,27 +1315,49 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_update_many_refuses_an_empty_filter() {
-        let filter = TestFilter {
+    async fn test_changing_rows_refuses_an_empty_filter() {
+        let empty = || TestFilter {
             page: 0,
             limit: 10,
             disable_limit: false,
             name_contains: None,
         };
-        let data = UpdateProfitParam { new_profit: 0.0 };
-        // Would succeed if the query was sent
+        let row = Model {
+            id: 1,
+            name: "Someone else's".to_string(),
+            profit: 1.0,
+        };
+        // The mock has rows to return, so the error can only come from the guard
         let db = MockDatabase::new(DatabaseBackend::MySql)
+            .append_query_results(vec![vec![row.clone()], vec![row]])
             .append_exec_results(vec![MockExecResult {
                 last_insert_id: 0,
-                rows_affected: 5,
+                rows_affected: 1,
             }])
             .into_connection();
 
-        let result =
-            update_many::<Entity, ActiveModel, TestFilter, UpdateProfitParam>(&db, filter, data)
-                .await;
+        let updated = update_one::<Entity, ActiveModel, Model, _, _>(
+            &db,
+            empty(),
+            UpdateBakeryParam { new_profit: 0.0 },
+        )
+        .await;
+        let deleted = delete_one::<Entity, ActiveModel, Model, _>(&db, empty()).await;
+        let many = update_many::<Entity, ActiveModel, _, _>(
+            &db,
+            empty(),
+            UpdateProfitParam { new_profit: 0.0 },
+        )
+        .await;
 
-        assert!(matches!(result, Err(sea_orm::DbErr::Custom(_))));
+        for (action, err) in [
+            ("update_one", updated.err()),
+            ("delete_one", deleted.err()),
+            ("update_many", many.err()),
+        ] {
+            let want = sea_orm::DbErr::Custom(format!("{action} needs at least one filter"));
+            assert_eq!(err, Some(want));
+        }
         assert!(db.into_transaction_log().is_empty());
     }
 
