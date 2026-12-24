@@ -100,7 +100,7 @@ The `makefile` provides several commands to streamline development:
 2. release-plz opens a release pull request that updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`, and refreshes it as more changes land. Commits like `ci:`, `docs:` and `chore:` don't open one on their own.
 3. Merge the release pull request to publish. `release.yaml` builds that commit, tags it `vX.Y.Z` and creates the GitHub release and Docker image.
 
-While the version is below 1.0, `fix:` bumps the patch number, and `feat:` or a breaking change bumps the minor number.
+A breaking change (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) bumps the major number, even below 1.0. `feat:` bumps the minor number and anything else bumps the patch number.
 
 **Repository setup:** in Settings → Actions → General, turn on "Allow GitHub Actions to create and approve pull requests". GitHub does not start CI on pull requests opened with the default token. To get CI on the release pull request, add a `RELEASE_PLZ_TOKEN` secret: a fine-grained token with read and write access to Contents and Pull requests.
 
