@@ -35,12 +35,9 @@ pub async fn auth_middleware(
     // For now, assuming we grab it from state.auth_usecase (you might need to make secret pub or add a getter)
     let secret = &state.jwt_secret;
 
-    let token_data = decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &Validation::default(),
-    )
-    .map_err(|_| (StatusCode::UNAUTHORIZED, "Invalid Token".to_string()))?;
+    let token_data = DecodingKey::from_secret(secret.as_bytes())
+        .and_then(|key| decode::<Claims>(token, &key, &Validation::default()))
+        .map_err(|_| (StatusCode::UNAUTHORIZED, "Invalid Token".to_string()))?;
 
     // 4. Inject the User Data (Claims) into the Request
     // This allows handlers downstream to say: Extension(claims): Extension<Claims>

@@ -26,6 +26,11 @@ async fn main() {
         }
     };
 
+    if app_settings.creds.jwt_secret.is_empty() {
+        eprintln!("creds.jwt_secret must not be empty");
+        std::process::exit(1);
+    }
+
     // Print the information about the application
     print_app_info(&app_settings);
 
