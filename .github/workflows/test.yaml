@@ -1,9 +1,18 @@
 name: Test Audit
+# Skipped workflows never report a status. If this check becomes required,
+# move the filter from `paths` to a job-level `if`, or merges will block.
 on:
   pull_request:
     branches: ["main"]
+    paths: &rust-paths
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "makefile"
+      - ".github/workflows/test.yaml"
   push:
     branches: ["main"]
+    paths: *rust-paths
 
 concurrency:
   group: test-${{ github.ref }}
@@ -14,6 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # ratchet:actions/checkout@v6
+
+      # Only main saves the cache. Pull requests reuse it.
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # ratchet:Swatinem/rust-cache@v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check for tests
         run: |

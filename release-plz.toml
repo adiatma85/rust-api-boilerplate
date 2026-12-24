@@ -4,6 +4,9 @@ git_only = true
 semver_check = false
 # feat: 0.3.0 -> 0.4.0, anything else: 0.3.0 -> 0.3.1
 features_always_increment_minor = true
+# Only these commits open a release PR. Others (ci, docs, chore, test) wait for
+# the next release and still show up in its changelog.
+release_commits = '^((feat|fix|perf|refactor|build|revert)[(:!]|chore\(deps\)|Revert )'
 
 # Emoji sections for CHANGELOG.md and the GitHub release notes.
 # Sections sort by name, so the hidden <!-- N --> sets their order.
