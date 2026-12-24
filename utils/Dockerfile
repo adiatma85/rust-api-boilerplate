@@ -23,6 +23,8 @@ RUN mkdir -p ./logs
 
 # Ensure this matches the output location in the Makefile
 COPY ./build/app ./app
-COPY ./etc/cfg etc/cfg
+# Placeholder settings only. This image is public, so never copy etc/cfg here.
+# Set real values at runtime with APP__* variables, or mount etc/cfg/conf.json.
+COPY ./etc/tpl/conf.template.json etc/cfg/conf.json
 
 CMD [ "./app" ]
