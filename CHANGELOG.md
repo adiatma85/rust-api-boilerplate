@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0](https://github.com/adiatma85/rust-api-boilerplate/compare/v0.3.0...v1.0.0) - 2026-12-24
+
+### <!-- 0 -->🚀 Features
+
+- [**breaking**] generate OpenAPI docs and validation from handler types ([#119](https://github.com/adiatma85/rust-api-boilerplate/pull/119))
+
+### <!-- 1 -->🐛 Fixes
+
+- *(docker)* stop shipping the decrypted config in the image ([#120](https://github.com/adiatma85/rust-api-boilerplate/pull/120))
+
+### <!-- 2 -->🧹 Chores
+
+- *(skills)* add pinned rust-skills for agents ([#117](https://github.com/adiatma85/rust-api-boilerplate/pull/117))
+
+### <!-- 3 -->⚙️ CI/CD
+
+- bump the major version for breaking changes below 1.0 ([#123](https://github.com/adiatma85/rust-api-boilerplate/pull/123))
+- check formatting, pinned actions and test code ([#122](https://github.com/adiatma85/rust-api-boilerplate/pull/122))
+- skip runs that can't be affected by the change ([#121](https://github.com/adiatma85/rust-api-boilerplate/pull/121))
+- bring back emoji sections in release notes ([#116](https://github.com/adiatma85/rust-api-boilerplate/pull/116))
+
 ## [0.3.0](https://github.com/adiatma85/rust-api-boilerplate/compare/v0.1.0...v0.3.0) - 2026-12-24
 
 ### Added
