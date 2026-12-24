@@ -24,6 +24,12 @@ Layered Rust/Axum REST API with SeaORM (MySQL). Structure:
 - Use `thiserror` for error types, `async-trait` for async traits
 - API docs and request validation come from handler types via `src/openapi/` (see the `openapi-docs` skill)
 
+## Commits
+Commit messages and PR titles decide the next version, so choose the type carefully:
+- `feat!:`, `fix!:` or a `BREAKING CHANGE:` footer: **major** release, even below 1.0. Ask the user before using one.
+- `feat:`: minor release. Anything else: patch release.
+- The staging version also searches commit bodies. Don't write `!:`, `BREAKING CHANGE` or "feat" (even inside "feature") in a body unless you mean that bump.
+
 ## Rust Skill
 `.agents/skills/rust-skills` is a pinned third-party skill. Don't edit it; see its `UPSTREAM.md`.
 - Focus on the `err-`, `async-`, `num-`, `type-`, `serde-`, `obs-`, `pat-` and `test-` rules. Skip `unsafe-`, `macro-`, `opt-` and `mem-` unless the task needs them.

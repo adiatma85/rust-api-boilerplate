@@ -2,8 +2,13 @@
 # This app isn't on crates.io, so read released versions from the git tags.
 git_only = true
 semver_check = false
-# feat: 0.3.0 -> 0.4.0, anything else: 0.3.0 -> 0.3.1
+# breaking: major, feat: minor, anything else: patch. Same as the staging RCs.
 features_always_increment_minor = true
+# TEMPORARY: remove right after v1.0.0 is released, or every feat becomes a major.
+# On 0.x release-plz turns breaking changes into a minor bump and has no setting
+# to change that. This pattern only sees the commit type, not the "!". That is
+# fine for now because a breaking change is already waiting to be released.
+custom_major_increment_regex = "^feat$"
 # Only these commits open a release PR. Others (ci, docs, chore, test) wait for
 # the next release and still show up in its changelog.
 release_commits = '^((feat|fix|perf|refactor|build|revert)[(:!]|chore\(deps\)|Revert )'
