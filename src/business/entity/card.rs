@@ -1,9 +1,9 @@
 use schemars::JsonSchema;
-use sea_orm::{Condition, IntoActiveModel, entity::prelude::*};
+use sea_orm::{Condition, IntoActiveModel, Order, entity::prelude::*};
 use serde::{Deserialize, Serialize};
 
 use crate::business::entity::{
-    Filterable, Updatable, card,
+    Filterable, Sortable, Updatable, card,
     util::{Paginatable, PaginationParams},
 };
 
@@ -59,6 +59,7 @@ pub struct CardDomParam {
     pub ids: Option<Vec<i32>>,
     pub user_id: Option<i32>,
     // --- Other attributes is not added in here for now
+    pub sort_by: Vec<CardSort>,
     pub pagination: PaginationParams,
 }
 
@@ -128,8 +129,30 @@ pub struct ListCardsQuery {
     pub id: Option<i32>,
     /// Only cards with these IDs
     pub ids: Option<Vec<i32>>,
+    /// Sort order, most important first. `-` means descending. Sorted by ID if not set.
+    pub sort_by: Option<Vec<CardSort>>,
     #[serde(flatten)]
     pub pagination: PaginationParams,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, JsonSchema)]
+pub enum CardSort {
+    #[serde(rename = "id")]
+    IdAsc,
+    #[serde(rename = "-id")]
+    IdDesc,
+    #[serde(rename = "title")]
+    TitleAsc,
+    #[serde(rename = "-title")]
+    TitleDesc,
+    #[serde(rename = "created_at")]
+    CreatedAtAsc,
+    #[serde(rename = "-created_at")]
+    CreatedAtDesc,
+    #[serde(rename = "updated_at")]
+    UpdatedAtAsc,
+    #[serde(rename = "-updated_at")]
+    UpdatedAtDesc,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -216,6 +239,26 @@ impl Filterable for CardDomParam {
     }
 }
 
+impl Sortable for CardDomParam {
+    type Column = Column;
+
+    fn sort_by(&self) -> Vec<(Column, Order)> {
+        self.sort_by
+            .iter()
+            .map(|sort| match sort {
+                CardSort::IdAsc => (Column::Id, Order::Asc),
+                CardSort::IdDesc => (Column::Id, Order::Desc),
+                CardSort::TitleAsc => (Column::Title, Order::Asc),
+                CardSort::TitleDesc => (Column::Title, Order::Desc),
+                CardSort::CreatedAtAsc => (Column::CreatedAt, Order::Asc),
+                CardSort::CreatedAtDesc => (Column::CreatedAt, Order::Desc),
+                CardSort::UpdatedAtAsc => (Column::UpdatedAt, Order::Asc),
+                CardSort::UpdatedAtDesc => (Column::UpdatedAt, Order::Desc),
+            })
+            .collect()
+    }
+}
+
 // Implement the to make the card updatable
 impl Updatable<card::ActiveModel> for CardDomUpdateParam {
     fn apply_to(self, mut active_model: card::ActiveModel) -> card::ActiveModel {
@@ -276,6 +319,32 @@ mod tests {
         });
         assert_eq!(am.user_id, Set(7));
         assert_eq!(am.card_status, Set("todo".to_string()));
+    }
+
+    #[test]
+    fn every_sort_uses_the_column_it_is_named_after() {
+        let names = [
+            "id",
+            "-id",
+            "title",
+            "-title",
+            "created_at",
+            "-created_at",
+            "updated_at",
+            "-updated_at",
+        ];
+        let param = CardDomParam {
+            sort_by: serde_json::from_value(serde_json::json!(names)).unwrap(),
+            ..Default::default()
+        };
+        let sorted: Vec<_> = Sortable::sort_by(&param)
+            .into_iter()
+            .map(|(column, order)| {
+                let sign = if order == Order::Desc { "-" } else { "" };
+                format!("{sign}{}", column.as_str())
+            })
+            .collect();
+        assert_eq!(sorted, names);
     }
 
     #[test]

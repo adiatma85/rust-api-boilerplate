@@ -1,10 +1,12 @@
 use sea_orm::{
-    ActiveModelTrait, DatabaseConnection, EntityTrait, FromQueryResult, IntoActiveModel,
-    PaginatorTrait, QueryFilter,
+    ActiveModelTrait, DatabaseConnection, EntityTrait, FromQueryResult, IdenStatic,
+    IntoActiveModel, Iterable, Order, PaginatorTrait, PrimaryKeyToColumn, QueryFilter, QueryOrder,
 };
 use tracing::{debug, error, info};
 
-use crate::business::entity::{Filterable, Updatable, response::Pagination, util::Paginatable};
+use crate::business::entity::{
+    Filterable, Sortable, Updatable, response::Pagination, util::Paginatable,
+};
 
 // --- General Helper function is below ---
 
@@ -19,7 +21,7 @@ pub async fn fetch_list<E, M, F>(
 where
     E: EntityTrait<Model = M>,
     M: FromQueryResult + Sized + Send + Sync,
-    F: Filterable + Paginatable, // We now require the Paginatable trait
+    F: Filterable + Paginatable + Sortable<Column = E::Column>,
 {
     debug!("fetch_list query: entity={}", std::any::type_name::<E>());
 
@@ -27,7 +29,13 @@ where
     let condition = filter.to_condition();
 
     // 2. Build Base Query
-    let query = E::find().filter(condition);
+    let mut query = E::find().filter(condition);
+    let mut sort_by = Vec::new();
+    for (column, order) in stable_order::<E>(filter.sort_by()) {
+        let sign = if order == Order::Desc { "-" } else { "" };
+        sort_by.push(format!("{sign}{}", column.as_str()));
+        query = query.order_by(column, order);
+    }
 
     // 3. Handle Branching Logic (Unlimited vs Paginated)
     if filter.is_limit_disabled() {
@@ -48,7 +56,7 @@ where
             current_elements: total_elements,
             total_pages: 1, // Only 1 page exists when limit is disabled
             total_elements,
-            sort_by: vec![],
+            sort_by,
         };
 
         info!(
@@ -94,7 +102,7 @@ where
             current_elements: data.len() as u64,
             total_pages,
             total_elements,
-            sort_by: vec![],
+            sort_by,
         };
 
         info!(
@@ -108,6 +116,18 @@ where
 
         Ok((data, pagination))
     }
+}
+
+// Ends the order with the primary key. Without it, rows that compare equal can
+// repeat or go missing between pages.
+fn stable_order<E: EntityTrait>(mut order: Vec<(E::Column, Order)>) -> Vec<(E::Column, Order)> {
+    for key in E::PrimaryKey::iter() {
+        let key = key.into_column();
+        if !order.iter().any(|(col, _)| col.as_str() == key.as_str()) {
+            order.push((key, Order::Asc));
+        }
+    }
+    order
 }
 
 // Generic function to fetch EXACTLY ONE record
@@ -408,6 +428,45 @@ mod tests {
                 condition = condition.add(Column::Name.contains(name));
             }
             condition
+        }
+    }
+
+    impl Sortable for TestFilter {
+        type Column = Column;
+
+        fn sort_by(&self) -> Vec<(Column, Order)> {
+            vec![]
+        }
+    }
+
+    struct SortedFilter {
+        sort_by: Vec<(Column, Order)>,
+        disable_limit: bool,
+    }
+
+    impl Paginatable for SortedFilter {
+        fn get_page(&self) -> u64 {
+            0
+        }
+        fn get_limit(&self) -> u64 {
+            10
+        }
+        fn is_limit_disabled(&self) -> bool {
+            self.disable_limit
+        }
+    }
+
+    impl Filterable for SortedFilter {
+        fn to_condition(&self) -> Condition {
+            Condition::all()
+        }
+    }
+
+    impl Sortable for SortedFilter {
+        type Column = Column;
+
+        fn sort_by(&self) -> Vec<(Column, Order)> {
+            self.sort_by.clone()
         }
     }
 
@@ -740,6 +799,55 @@ mod tests {
         // MySQL Pagination Syntax: LIMIT ? OFFSET ?
         // (Postgres was LIMIT $2 OFFSET $3)
         assert!(fetch_log_str.contains("LIMIT ? OFFSET ?"));
+    }
+
+    #[tokio::test]
+    async fn test_fetch_list_always_has_a_stable_order() {
+        let cases = [
+            (vec![], "ORDER BY `bakery`.`id` ASC", vec!["id"]),
+            (
+                vec![(Column::Profit, Order::Desc), (Column::Name, Order::Asc)],
+                "ORDER BY `bakery`.`profit` DESC, `bakery`.`name` ASC, `bakery`.`id` ASC",
+                vec!["-profit", "name", "id"],
+            ),
+            // The key is already there, so it isn't added again
+            (
+                vec![(Column::Id, Order::Desc)],
+                "ORDER BY `bakery`.`id` DESC",
+                vec!["-id"],
+            ),
+        ];
+
+        for (sort_by, order_by, applied) in cases {
+            for disable_limit in [false, true] {
+                let mut db = MockDatabase::new(DatabaseBackend::MySql);
+                if !disable_limit {
+                    let count = BTreeMap::from([("num_items".to_string(), Value::BigInt(Some(0)))]);
+                    db = db.append_query_results(vec![vec![count]]);
+                }
+                let db = db
+                    .append_query_results(vec![Vec::<Model>::new()])
+                    .into_connection();
+                let filter = SortedFilter {
+                    sort_by: sort_by.clone(),
+                    disable_limit,
+                };
+
+                let (_, pagination) = fetch_list::<Entity, Model, _>(&db, filter)
+                    .await
+                    .expect("Fetch list failed");
+                assert_eq!(pagination.sort_by, applied);
+
+                let log = db.into_transaction_log();
+                let sql = &log.last().expect("no query").statements()[0].sql;
+                let end = if disable_limit {
+                    ""
+                } else {
+                    " LIMIT ? OFFSET ?"
+                };
+                assert!(sql.ends_with(&format!("{order_by}{end}")), "{sql}");
+            }
+        }
     }
 
     #[tokio::test]
