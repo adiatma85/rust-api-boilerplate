@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0](https://github.com/adiatma85/rust-api-boilerplate/compare/v1.1.0...v1.2.0) - 2026-12-24
+
+### <!-- 0 -->🚀 Features
+
+- *(logger)* log the method, path and status of each request ([#128](https://github.com/adiatma85/rust-api-boilerplate/pull/128))
+
+### <!-- 5 -->♻️ Refactor
+
+- *(openapi)* use the pakta crate instead of src/openapi ([#130](https://github.com/adiatma85/rust-api-boilerplate/pull/130))
+
 ## [1.1.0](https://github.com/adiatma85/rust-api-boilerplate/compare/v1.0.0...v1.1.0) - 2026-12-24
 
 ### <!-- 0 -->🚀 Features
