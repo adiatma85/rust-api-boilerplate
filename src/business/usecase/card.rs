@@ -144,6 +144,7 @@ impl CardUsecaseTrait for CardUsecase {
 
         let dom_param = card::CardDomParam {
             id: param.id,
+            user_id: param.user_id,
             ..Default::default()
         };
 
@@ -328,6 +329,7 @@ mod tests {
 
         let expected_param = CardDomParam {
             id: Some(1),
+            user_id: Some(1),
             ..Default::default()
         };
 
@@ -343,6 +345,7 @@ mod tests {
 
         let param = CardDomParam {
             id: Some(1),
+            user_id: Some(1),
             ..Default::default()
         };
 

@@ -78,11 +78,13 @@ pub async fn create_card_handler(
 )]
 pub async fn get_card_handler(
     State(state): State<AppState>,
+    Extension(user): Extension<Claims>,
     Path(id): Path<i32>, // Extract ID from URL (/cards/:id)
     Extension(ctx): Extension<RequestContext>,
 ) -> impl IntoResponse {
     let card_param = CardDomParam {
         id: Some(id),
+        user_id: Some(user.user_id),
         ..Default::default()
     };
     match state.usecase.card.get(card_param).await {
@@ -114,6 +116,7 @@ pub async fn get_card_handler(
 )]
 pub async fn get_card_list_handler(
     State(state): State<AppState>,
+    Extension(user): Extension<Claims>,
     Extension(ctx): Extension<RequestContext>,
     Query(card_param): Query<CardDomParam>,
     Query(pagination_param): Query<PaginationParams>,
@@ -121,6 +124,7 @@ pub async fn get_card_list_handler(
     // Assign the pagination in here
     let mut params = card_param;
     params.pagination = pagination_param;
+    params.user_id = Some(user.user_id);
 
     match state.usecase.card.get_list(params).await {
         Ok(models) => ctx.success(
@@ -153,6 +157,7 @@ pub async fn get_card_list_handler(
 )]
 pub async fn update_card_status_handler(
     State(state): State<AppState>,
+    Extension(user): Extension<Claims>,
     Path(id): Path<i32>, // Extract ID from URL (/cards/:id)
     Extension(ctx): Extension<RequestContext>,
     Json(payload): Json<UpdateCardStatusRequest>,
@@ -163,6 +168,7 @@ pub async fn update_card_status_handler(
 
     let select_param = CardDomParam {
         id: Some(id),
+        user_id: Some(user.user_id),
         ..Default::default()
     };
 
@@ -196,6 +202,7 @@ pub async fn update_card_status_handler(
 )]
 pub async fn delete_card_handler(
     State(state): State<AppState>,
+    Extension(user): Extension<Claims>,
     Path(id): Path<i32>,
     Extension(ctx): Extension<RequestContext>,
 ) -> impl IntoResponse {
@@ -204,6 +211,7 @@ pub async fn delete_card_handler(
         .card
         .delete_one(CardDomParam {
             id: Some(id),
+            user_id: Some(user.user_id),
             ..Default::default()
         })
         .await

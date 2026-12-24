@@ -60,6 +60,8 @@ pub struct CreateCardDomParam {
 pub struct CardDomParam {
     pub id: Option<i32>,
     pub ids: Option<Vec<i32>>,
+    // Set from the token by the handler, never from the query string
+    #[serde(skip)]
     pub user_id: Option<i32>,
     // --- Other attributes is not added in here for now
 
