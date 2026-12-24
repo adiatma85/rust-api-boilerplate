@@ -5,7 +5,7 @@ description: How API endpoints get their OpenAPI docs and request validation. Us
 
 # OpenAPI docs and validation
 
-The types in a handler's signature are the contract. `src/openapi/` turns them into OpenAPI 3.1 docs and validates requests against the same schema, so there are no doc annotations to keep in sync.
+The types in a handler's signature are the contract. The [`pakta`](https://github.com/adiatma85/pakta) crate turns them into OpenAPI 3.1 docs and validates requests against the same schema, so there are no doc annotations to keep in sync.
 
 ## Add an endpoint
 
@@ -31,7 +31,7 @@ pub async fn create_card_handler(
     Ok(ctx.reply(card.into()))
 }
 ```
-- Inputs: `Body<T>`, `Query<T>` and `Path<T>` from `crate::openapi`, not the ones from axum. Axum's would skip validation.
+- Inputs: `Body<T>`, `Query<T>` and `Path<T>` from `pakta`, not the ones from axum. Axum's would skip validation.
 - `Path<T>` takes a struct with one field for each parameter in the route.
 - Success: `Reply<T>` is 200 and `Created<T>` is 201.
 - Errors: `?` turns an `AppCode` into a `Problem` (RFC 9457).
@@ -49,4 +49,5 @@ Add the route to `docs_list_every_operation_and_which_need_a_token`.
 
 ## Rules
 - Never return an entity `Model`. Add a response type, so a new column isn't exposed by accident.
-- `schemars` must stay on the version that `aide` uses.
+- `schemars` and `aide` must stay on the versions that `pakta` uses.
+- Fix validation or docs generation in `pakta`, then update its `rev` in `Cargo.toml`. To try a local copy, add a `[patch]` for it, but don't commit that.

@@ -2178,6 +2178,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "pakta"
+version = "0.1.0"
+source = "git+https://github.com/adiatma85/pakta?rev=ee337617fd2685b7fbbeec4935b7e13a19349796#ee337617fd2685b7fbbeec4935b7e13a19349796"
+dependencies = [
+ "aide",
+ "axum",
+ "jsonschema",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2646,9 +2660,9 @@ dependencies = [
  "axum",
  "chrono",
  "config",
- "jsonschema",
  "jsonwebtoken",
  "mockall",
+ "pakta",
  "schemars",
  "sea-orm",
  "serde",

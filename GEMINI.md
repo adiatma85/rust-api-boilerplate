@@ -1,6 +1,6 @@
 # Project Instructions: Rust API Boilerplate
 
-This project is a REST API service built with **Rust**, **Axum**, and **SeaORM**. It follows a **Clean Architecture** pattern and uses **SOPS** for secret management and **Utoipa** for OpenAPI documentation.
+This project is a REST API service built with **Rust**, **Axum**, and **SeaORM**. It follows a **Clean Architecture** pattern and uses **SOPS** for secret management and **pakta** for OpenAPI documentation.
 
 ## Architecture Overview
 
@@ -34,7 +34,7 @@ This project uses **SOPS** with **age** for secret management.
 
 ### API Documentation
 -   **Swagger UI**: Available at `/swagger-ui` when the application is running.
--   **Spec**: Served at `/api-docs/openapi.json`. `src/openapi/` generates it from the handler types and validates requests against the same schemas.
+-   **Spec**: Served at `/api-docs/openapi.json`. The [`pakta`](https://github.com/adiatma85/pakta) crate generates it from the handler types and validates requests against the same schemas.
 
 ## Development Conventions
 
