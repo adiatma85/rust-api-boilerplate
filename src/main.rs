@@ -26,6 +26,11 @@ async fn main() {
         }
     };
 
+    if app_settings.creds.jwt_secret.is_empty() {
+        eprintln!("creds.jwt_secret must not be empty");
+        std::process::exit(1);
+    }
+
     // Print the information about the application
     print_app_info(&app_settings);
 
@@ -60,7 +65,10 @@ async fn main() {
     // 4. Build Application with State
     let app = rest::init_route(state);
 
-    let addr = SocketAddr::from(([127, 0, 0, 1], app_settings.app_metadata.port));
+    let addr = SocketAddr::new(
+        app_settings.app_metadata.host,
+        app_settings.app_metadata.port,
+    );
     tracing::info!("Server listening on http://{}", addr);
 
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();

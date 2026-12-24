@@ -512,7 +512,7 @@ mod tests {
 
         // 2. Setup Count Map (The "Shotgun" Fix)
         let mut count_map = BTreeMap::new();
-        count_map.insert("num_items".to_string(), Value::Int(Some(50)));
+        count_map.insert("num_items".to_string(), Value::BigInt(Some(50)));
 
         // 3. Setup Data
         let models = vec![
@@ -697,7 +697,7 @@ mod tests {
         let mut count_row = BTreeMap::new();
 
         // Insert both keys to be safe against quoting behavior
-        count_row.insert("num_items".to_string(), Value::Int(Some(1)));
+        count_row.insert("num_items".to_string(), Value::BigInt(Some(1)));
 
         let db = MockDatabase::new(DatabaseBackend::MySql) // <--- MySQL Backend
             .append_query_results(vec![vec![count_row]]) // Count Query Result

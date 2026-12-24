@@ -90,18 +90,15 @@ impl AuthUsecaseTrait for AuthUsecase {
             iat: Utc::now().timestamp() as usize,
         };
 
-        let token = encode(
-            &Header::default(),
-            &claims,
-            &EncodingKey::from_secret(self.jwt_secret.as_bytes()),
-        )
-        .map_err(|e| {
-            error!(
-                "failed to encode JWT for user: {}, error: {}",
-                user_model.email, e
-            );
-            AppCode::Unauthorized
-        })?;
+        let token = EncodingKey::from_secret(self.jwt_secret.as_bytes())
+            .and_then(|key| encode(&Header::default(), &claims, &key))
+            .map_err(|e| {
+                error!(
+                    "failed to encode JWT for user: {}, error: {}",
+                    user_model.email, e
+                );
+                AppCode::Unauthorized
+            })?;
 
         info!(
             "login successful for user: {} (id: {})",

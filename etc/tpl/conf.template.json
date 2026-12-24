@@ -1,5 +1,6 @@
 {
   "app_metadata": {
+    "host": "127.0.0.1",
     "port": 8080,
     "name": "Your App Name",
     "version": "1.0.0",

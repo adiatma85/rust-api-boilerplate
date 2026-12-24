@@ -7,6 +7,8 @@ use crate::business::entity::{
     util::{Paginatable, PaginationParams},
 };
 
+const DEFAULT_CARD_STATUS: &str = "todo";
+
 // --- Model for the Database ---
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
@@ -58,6 +60,8 @@ pub struct CreateCardDomParam {
 pub struct CardDomParam {
     pub id: Option<i32>,
     pub ids: Option<Vec<i32>>,
+    // Set from the token by the handler, never from the query string
+    #[serde(skip)]
     pub user_id: Option<i32>,
     // --- Other attributes is not added in here for now
 
@@ -111,6 +115,9 @@ impl IntoActiveModel<ActiveModel> for CreateCardDomParam {
         ActiveModel {
             title: sea_orm::Set(self.title),
             description: sea_orm::Set(self.description),
+            user_id: sea_orm::Set(self.user_id),
+            // The column has no default, and Model can't decode a NULL status
+            card_status: sea_orm::Set(DEFAULT_CARD_STATUS.to_string()),
             // Don't set ID here, the DB handles auto-increment
             ..Default::default()
         }
@@ -170,6 +177,10 @@ impl Updatable<card::ActiveModel> for CardDomUpdateParam {
             active_model.description = sea_orm::Set(Some(description));
         }
 
+        if let Some(card_status) = self.card_status {
+            active_model.card_status = sea_orm::Set(card_status);
+        }
+
         active_model
     }
 }
@@ -185,7 +196,47 @@ impl IntoActiveModel<card::ActiveModel> for CardDomUpdateParam {
         if let Some(description) = self.description {
             am.description = sea_orm::Set(Some(description));
         }
+        if let Some(card_status) = self.card_status {
+            am.card_status = sea_orm::Set(card_status);
+        }
 
         am
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sea_orm::ActiveValue::Set;
+
+    use super::*;
+
+    fn status_update() -> CardDomUpdateParam {
+        CardDomUpdateParam {
+            card_status: Some("done".to_string()),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn new_card_keeps_owner_and_starts_as_todo() {
+        let am: ActiveModel = IntoActiveModel::into_active_model(CreateCardDomParam {
+            title: "t".to_string(),
+            description: None,
+            user_id: 7,
+        });
+        assert_eq!(am.user_id, Set(7));
+        assert_eq!(am.card_status, Set("todo".to_string()));
+    }
+
+    #[test]
+    fn apply_to_sets_card_status() {
+        let am = Updatable::apply_to(status_update(), <ActiveModel as Default>::default());
+        assert_eq!(am.card_status, Set("done".to_string()));
+    }
+
+    #[test]
+    fn into_active_model_sets_card_status() {
+        let am: ActiveModel = IntoActiveModel::into_active_model(status_update());
+        assert_eq!(am.card_status, Set("done".to_string()));
     }
 }
