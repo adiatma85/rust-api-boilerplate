@@ -1,0 +1,33 @@
+name: Format Audit
+on:
+  pull_request:
+    branches: ["main"]
+    paths: &paths
+      - "src/**"
+      - "rustfmt.toml"
+      - "makefile"
+      - ".github/workflows/format.yaml"
+  push:
+    branches: ["main"]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: format-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-format:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # ratchet:actions/checkout@v6
+
+      # rustfmt.toml uses nightly-only options
+      - name: Install nightly rustfmt
+        run: rustup toolchain install nightly --profile minimal --component rustfmt
+
+      - name: Check formatting
+        run: make format-check

@@ -2,7 +2,7 @@
 
 ## Commands
 - **Build**: `cargo build` or `cargo check`
-- **Lint**: `make lint` (runs `cargo clippy -- -D warnings`)
+- **Lint**: `make lint` (runs `cargo clippy --all-targets -- -D warnings`)
 - **Format**: `make format` (uses nightly: `cargo +nightly fmt`)
 - **Test all**: `cargo test`
 - **Test single**: `cargo test <test_name>` or `cargo test <module>::<test_name>`
