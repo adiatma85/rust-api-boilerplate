@@ -23,3 +23,12 @@ Layered Rust/Axum REST API with SeaORM (MySQL). Structure:
 - Imports: group by std → external → crate (see `rustfmt.toml`)
 - Use `thiserror` for error types, `async-trait` for async traits
 - API docs via `utoipa` + Swagger UI
+
+## Rust Skill
+`.agents/skills/rust-skills` is a pinned third-party skill. Don't edit it; see its `UPSTREAM.md`.
+- Focus on the `err-`, `async-`, `num-`, `type-`, `serde-`, `obs-`, `pat-` and `test-` rules. Skip `unsafe-`, `macro-`, `opt-` and `mem-` unless the task needs them.
+- This repository's conventions win on conflict:
+  - `Arc<dyn Trait>` with `async-trait` between layers, not generics or native `async fn` in traits
+  - `thiserror` for errors, not `anyhow`
+  - Modules organized by layer, not by feature
+  - GitHub Actions pinned to commit SHAs, not tags
