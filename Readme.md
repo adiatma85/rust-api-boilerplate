@@ -31,7 +31,11 @@ make init
 
 ### 2. Configuration
 You need to configure the application before running it.
-- Create your own configuration file at `etc/cfg/conf.json`.
+- Copy the template, then set your database values and `creds.jwt_secret` (the app won't start while it is empty):
+  ```bash
+  cp etc/tpl/conf.template.json etc/cfg/conf.json
+  ```
+- Environment variables override the file: `APP__DATABASE__HOST` sets `database.host`.
 - **Note**: If you have access to the encrypted secrets, you can decrypt the local configuration using:
   ```bash
   make decrypt-local
@@ -48,6 +52,17 @@ Once configured, you can start the application with:
 ```bash
 make run
 ```
+
+### Run the Docker Image
+The published image only contains the placeholder settings from `etc/tpl/conf.template.json`. Pass your own values when you start it:
+```bash
+docker run -p 8080:8080 \
+  -e APP__DATABASE__HOST=host.docker.internal \
+  -e APP__DATABASE__PASSWORD=<password> \
+  -e APP__CREDS__JWT_SECRET=<secret> \
+  ghcr.io/adiatma85/rust-api-boilerplate:latest
+```
+You can also mount a config file at `/project/etc/cfg/conf.json`.
 
 ## 🛠️ Essential Make Commands
 
@@ -81,8 +96,8 @@ The `makefile` provides several commands to streamline development:
 
 `Cargo.toml` holds the version. [release-plz](https://release-plz.dev) keeps it up to date, so don't edit it by hand.
 
-1. Merge pull requests to `main` with [conventional commit](https://www.conventionalcommits.org) titles. Each merge publishes a staging pre-release (`vX.Y.Z-rc.N`).
-2. release-plz opens a release pull request that updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`, and refreshes it as more changes land.
+1. Merge pull requests to `main` with [conventional commit](https://www.conventionalcommits.org) titles. A merge that changes the app or its image publishes a staging pre-release (`vX.Y.Z-rc.N`).
+2. release-plz opens a release pull request that updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`, and refreshes it as more changes land. Commits like `ci:`, `docs:` and `chore:` don't open one on their own.
 3. Merge the release pull request to publish. `release.yaml` builds that commit, tags it `vX.Y.Z` and creates the GitHub release and Docker image.
 
 While the version is below 1.0, `fix:` bumps the patch number, and `feat:` or a breaking change bumps the minor number.

@@ -12,6 +12,15 @@ on:
   push:
     branches:
       - main
+    # Only what ends up in the binary or the image
+    paths:
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "makefile"
+      - "etc/tpl/**"
+      - "utils/Dockerfile"
+      - ".github/workflows/build-staging.yaml"
 
 permissions:
   contents: write
@@ -20,6 +29,10 @@ permissions:
 
 jobs:
   build_deploy:
+    # release.yaml already builds the merged release PR
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      !startsWith(github.event.head_commit.message, 'chore: release v')
     timeout-minutes: 30
     runs-on: ubuntu-latest
 
@@ -34,6 +47,12 @@ jobs:
         uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7 # ratchet:dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
+
+      # Before the version bump, so the bump doesn't change the cache key
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # ratchet:Swatinem/rust-cache@v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # 2. Install Musl Tools (Required for your make build-alpine)
       - name: Install Musl Tools
@@ -79,20 +98,12 @@ jobs:
       - name: Set version for this build
         run: make set-version VERSION="${{ steps.bump-semver.outputs.version }}"
 
-      # 3. Build Binary & Prepare Config
+      # 3. Build Binary
       # We run the exact make commands so the ./build/app folder is created
       - name: Build Rust App
         id: build
-        env:
-          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
         run: |
           git config --global url.git@github.com:.insteadOf https://github.com/
-
-          # Install tools (sops/age) required for decryption
-          make install-tools
-
-          # Decrypt config (Creating ./etc/cfg/conf.json)
-          make decrypt-conf-staging
 
           # Compile and move binary to ./build/app
           make build-alpine
@@ -123,7 +134,7 @@ jobs:
           LOWER_IMAGE_NAME=$(echo "${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')
           FULL_IMAGE="$LOWER_IMAGE_NAME:$VERSION"
 
-          # Note: We rely on step 3 having created ./build/app and ./etc/cfg/conf.json
+          # Note: We rely on step 3 having created ./build/app
           # Dockerfile context is '.' so it sees the ./build folder
           docker buildx build . -f ./utils/Dockerfile -t $FULL_IMAGE \
             --build-arg SERVICE_VERSION=$VERSION \

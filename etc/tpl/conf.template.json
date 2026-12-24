@@ -22,6 +22,6 @@
     "password": "password"
   },
   "creds": {
-    "jwt_secret": "secret goes in here"
+    "jwt_secret": ""
   }
 }
