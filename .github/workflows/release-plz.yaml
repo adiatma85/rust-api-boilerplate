@@ -1,0 +1,35 @@
+name: Release PR
+
+# Keeps one PR open with the next version and changelog.
+# Merging that PR starts the production release (release.yaml).
+on:
+  push:
+    branches: ["main"]
+
+concurrency:
+  group: release-plz
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-pr:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # ratchet:actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Rust environment
+        uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7 # ratchet:dtolnay/rust-toolchain@stable
+
+      - name: Open or update the release PR
+        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # ratchet:release-plz/action@v0.5.149
+        with:
+          command: release-pr
+        env:
+          # CI only runs on the release PR when it is opened with a personal token
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN || secrets.GITHUB_TOKEN }}

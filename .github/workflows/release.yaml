@@ -3,13 +3,11 @@ name: "Production: Release"
 env:
   BINARY_NAME: "rust-api-boilerplate"
 
-concurrency:
-  group: build-deploy-prod
-  cancel-in-progress: true
-
 on:
-  # We keep the manual trigger so you decide WHEN to release,
-  # but we remove the INPUTS because the commits decide the version now.
+  # Runs when the release-plz PR is merged. The manual trigger is for retries.
+  pull_request:
+    types: [closed]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +17,16 @@ permissions:
 
 jobs:
   build_deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.event.pull_request.head.ref, 'release-plz-'))
+    # On the job, not the workflow: this workflow starts for every closed PR,
+    # and those skipped runs must not cancel a release in progress.
+    concurrency:
+      group: production-release
+      cancel-in-progress: false
     timeout-minutes: 30
     runs-on: ubuntu-latest
 
@@ -26,6 +34,20 @@ jobs:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # ratchet:actions/checkout@v6
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      # Cargo.toml is the source of the version. release-plz already bumped it.
+      - name: Read version
+        id: version
+        run: |
+          VERSION="v$(make -s print-version)"
+          if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+            echo "::error::$VERSION is already released. Merge the release PR first."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "$VERSION" > version.txt
 
       # 1. Setup Rust
       - name: Setup Rust environment
@@ -48,25 +70,10 @@ jobs:
           make decrypt-conf-production
           make build-alpine
 
-      # 4. Versioning (AUTOMATED)
-      - name: Calculate Next Version
-        uses: paulhatch/semantic-version@a8f8f59fd7f0625188492e945240f12d7ad2dca3 # ratchet:paulhatch/semantic-version@v5.4.0
-        id: bump-semver
-        with:
-          version_format: "v${major}.${minor}.${patch}"
-          tag_prefix: "v"
-          search_commit_body: true
-          bump_each_commit: false
-          major_pattern: "/!:|BREAKING CHANGE/"
-          minor_pattern: "/feat|feature/"
-
-      - name: Save Version File
-        run: echo "${{ steps.bump-semver.outputs.version }}" > version.txt
-
       # 5. Archive Binary for Release
       - name: Archive Binary
         run: |
-          RELEASE_ASSET_NAME="$BINARY_NAME-${{ steps.bump-semver.outputs.version }}-linux-musl.tar.gz"
+          RELEASE_ASSET_NAME="$BINARY_NAME-${{ steps.version.outputs.version }}-linux-musl.tar.gz"
 
           tar -czvf $RELEASE_ASSET_NAME -C ./target/x86_64-unknown-linux-musl/release $BINARY_NAME
 
@@ -84,7 +91,7 @@ jobs:
         id: push-image
         env:
           IMAGE_NAME: ghcr.io/${{ github.repository }}
-          VERSION: ${{ steps.bump-semver.outputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           LOWER_IMAGE_NAME=$(echo "${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')
           FULL_IMAGE="$LOWER_IMAGE_NAME:$VERSION"
@@ -96,67 +103,23 @@ jobs:
 
           echo "docker_image=$FULL_IMAGE" >> "$GITHUB_OUTPUT"
 
-      # 7. Generate Tidy Changelog
+      # 7. Take this version's section from the changelog
       - name: Build Changelog
         id: build_changelog
-        uses: mikepenz/release-changelog-builder-action@439f79b5b5428107c7688c1d2b0e8bacc9b8792c # ratchet:mikepenz/release-changelog-builder-action@v6
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          ignorePreReleases: true
-
-          configurationJson: |
-            {
-              "pr_template": "- #{{TITLE}} [[#{{NUMBER}}](#{{URL}})]",
-              "label_extractor": [
-                {
-                  "pattern": "^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test){1}(\\([\\w\\-\\.]+\\))?(!)?: ([\\w ])+([\\s\\S]*)",
-                  "on_property": "title",
-                  "target": "$1"
-                }
-              ],
-              "categories": [
-                {
-                  "title": "## 🚀 Features",
-                  "labels": ["feature", "Feature", "feat"]
-                },
-                {
-                  "title": "## 🐛 Fixes",
-                  "labels": ["fix", "Fix", "bug", "Bug"]
-                },
-                {
-                  "title": "## 🧹 Chores",
-                  "labels": ["chore", "Chore"]
-                },
-                {
-                  "title": "## ⚙️ CI/CD",
-                  "labels": ["ci/cd", "CI/CD"]
-                },
-                {
-                  "title": "## 📝 Docs",
-                  "labels": ["docs", "Docs"]
-                },
-                {
-                  "title": "## ♻️ Refactor",
-                  "labels": ["refactor", "Refactor"]
-                },
-                {
-                  "title": "## 🧪 Test",
-                  "labels": ["test", "Test"]
-                },
-                {
-                  "title": "## 📦 Other Changes",
-                  "labels": []
-                }
-              ]
-            }
+        run: |
+          {
+            echo "changelog<<CHANGELOG_EOF"
+            make -s print-changelog
+            echo "CHANGELOG_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       # 8. Create Release
       - name: Create Release
         uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b # ratchet:softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.bump-semver.outputs.version }}
-          name: ${{ steps.bump-semver.outputs.version }}
+          tag_name: ${{ steps.version.outputs.version }}
+          name: ${{ steps.version.outputs.version }}
+          target_commitish: ${{ steps.version.outputs.sha }}
           prerelease: false
           make_latest: true
           body: |

@@ -209,6 +209,26 @@ run:
 sort:
 	cargo sort
 
+# --- Versioning
+# Cargo.toml holds the version. release-plz bumps it through a release PR.
+
+.PHONY: print-version
+print-version:
+	@awk -F'"' '/^version = "/ { print $$2; exit }' Cargo.toml
+
+# This version's section of CHANGELOG.md, without its heading
+.PHONY: print-changelog
+print-changelog:
+	@awk -v v="[$$($(MAKE) -s print-version)]" '/^## / { on = ($$2 == v || index($$2, v "(") == 1); next } on' CHANGELOG.md
+
+# Usage: make set-version VERSION=v0.3.0-rc.6
+.PHONY: set-version
+set-version:
+	@test -n "$(VERSION)" || { echo "VERSION is required"; exit 1; }
+	@awk -v v="$(patsubst v%,%,$(VERSION))" '!done && /^version = "/ { $$0 = "version = \"" v "\""; done = 1 } 1' Cargo.toml > Cargo.toml.tmp
+	@mv Cargo.toml.tmp Cargo.toml
+	cargo update -p $(APP_NAME)
+
 # --- Github Action builds commands
 
 .PHONY: prepare

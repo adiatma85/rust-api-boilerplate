@@ -10,7 +10,6 @@ use crate::config::{
 #[derive(Debug, Deserialize)]
 pub struct AppMetadata {
     pub name: String,
-    pub version: String,
     pub description: String,
     // Use 0.0.0.0 inside a container, otherwise published ports can't reach the server
     #[serde(default = "default_host")]
