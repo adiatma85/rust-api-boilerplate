@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0](https://github.com/adiatma85/rust-api-boilerplate/compare/v1.0.0...v1.1.0) - 2026-12-24
+
+### <!-- 0 -->🚀 Features
+
+- *(card)* sort the card list and refuse unfiltered writes ([#125](https://github.com/adiatma85/rust-api-boilerplate/pull/125))
+
+### <!-- 3 -->⚙️ CI/CD
+
+- remove the temporary major version override ([#124](https://github.com/adiatma85/rust-api-boilerplate/pull/124))
+
+### <!-- 4 -->📝 Docs
+
+- license the project under MIT ([#126](https://github.com/adiatma85/rust-api-boilerplate/pull/126))
+
 ## [1.0.0](https://github.com/adiatma85/rust-api-boilerplate/compare/v0.3.0...v1.0.0) - 2026-12-24
 
 ### <!-- 0 -->🚀 Features
