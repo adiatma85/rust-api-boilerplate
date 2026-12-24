@@ -89,6 +89,7 @@ pub struct UpdateCardUseParam {
 pub struct CreateCardRequest {
     #[schemars(length(min = 1, max = 255))]
     pub title: String,
+    #[schemars(length(max = 255))]
     pub description: Option<String>,
 }
 

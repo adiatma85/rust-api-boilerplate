@@ -365,6 +365,12 @@ mod tests {
                 "body.title",
             ),
             (
+                "POST",
+                "/api/v1/cards",
+                Some(json!({ "title": "a", "description": "x".repeat(256) })),
+                "body.description",
+            ),
+            (
                 "PUT",
                 "/api/v1/cards/1",
                 Some(json!({ "status": "hacked" })),
