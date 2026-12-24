@@ -6,28 +6,25 @@ use axum::{
 };
 use jsonwebtoken::{DecodingKey, Validation, decode};
 
-use crate::{business::entity::auth::Claims, state::AppState}; // Import your Claims struct
+use crate::{business::entity::auth::Claims, openapi::Problem, state::AppState};
 
 // Custom Header extraction helper
 pub async fn auth_middleware(
     State(state): State<AppState>,
     mut req: Request,
     next: Next,
-) -> Result<impl IntoResponse, (StatusCode, String)> {
+) -> Result<impl IntoResponse, Problem> {
     // 1. Get the "Authorization" header
     let auth_header = req
         .headers()
         .get(header::AUTHORIZATION)
         .and_then(|header| header.to_str().ok())
-        .ok_or((
-            StatusCode::UNAUTHORIZED,
-            "Missing Authorization Header".to_string(),
-        ))?;
+        .ok_or_else(|| unauthorized("Missing Authorization header"))?;
 
     // 2. Strip "Bearer " prefix
     let token = auth_header
         .strip_prefix("Bearer ")
-        .ok_or((StatusCode::UNAUTHORIZED, "Invalid Token Format".to_string()))?;
+        .ok_or_else(|| unauthorized("Authorization must be a Bearer token"))?;
 
     // 3. Decode JWT
     // NOTE: You need to access the secret.
@@ -37,7 +34,7 @@ pub async fn auth_middleware(
 
     let token_data = DecodingKey::from_secret(secret.as_bytes())
         .and_then(|key| decode::<Claims>(token, &key, &Validation::default()))
-        .map_err(|_| (StatusCode::UNAUTHORIZED, "Invalid Token".to_string()))?;
+        .map_err(|_| unauthorized("Invalid or expired token"))?;
 
     // 4. Inject the User Data (Claims) into the Request
     // This allows handlers downstream to say: Extension(claims): Extension<Claims>
@@ -46,4 +43,8 @@ pub async fn auth_middleware(
 
     // 5. Continue to the next handler
     Ok(next.run(req).await)
+}
+
+fn unauthorized(detail: &str) -> Problem {
+    Problem::new(StatusCode::UNAUTHORIZED, detail)
 }

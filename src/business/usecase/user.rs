@@ -7,8 +7,8 @@ use crate::{
     business::{
         domain::user::UserDomainTrait,
         entity::{
-            response::{AppCode, Pagination},
-            user::{self, CreateUserDomParam, CreateUserUseParam, UserDomParam, UserUseResponse},
+            response::AppCode,
+            user::{self, CreateUserDomParam, CreateUserUseParam, UserDomParam},
         },
     },
     helper as crate_helper,
@@ -17,10 +17,7 @@ use crate::{
 #[async_trait]
 pub trait UserUsecaseTrait: Send + Sync {
     async fn create_user(&self, params: CreateUserUseParam) -> Result<user::Model, AppCode>;
-    async fn get_list(
-        &self,
-        params: UserDomParam,
-    ) -> Result<(Vec<UserUseResponse>, Pagination), AppCode>;
+    async fn get(&self, id: i32) -> Result<user::Model, AppCode>;
 }
 
 pub struct UserUsecase {
@@ -70,40 +67,16 @@ impl UserUsecaseTrait for UserUsecase {
         Ok(created_user)
     }
 
-    async fn get_list(
-        &self,
-        params: UserDomParam,
-    ) -> Result<(Vec<UserUseResponse>, Pagination), AppCode> {
-        debug!("get user list request: {:?}", params);
+    async fn get(&self, id: i32) -> Result<user::Model, AppCode> {
+        let params = UserDomParam {
+            id: Some(id),
+            ..Default::default()
+        };
 
-        let result = self.user_domain.get_list(params).await;
-
-        // This will change the Error AppError to AppCode instead
-        match result {
-            Ok((users, pagination)) => {
-                debug!("original users retrieved: {:?}", &users);
-                let user_responses = users
-                    .into_iter()
-                    .map(|user| UserUseResponse {
-                        id: Some(user.id),
-                        email: Some(user.email),
-                    })
-                    .collect();
-
-                debug!("user responses prepared: {:?}", &user_responses);
-
-                info!(
-                    "user list retrieved successfully: {} users (page: {}/{})",
-                    pagination.current_elements, pagination.current_page, pagination.total_pages
-                );
-
-                Ok((user_responses, pagination))
-            }
-            Err(err) => {
-                error!("failed to retrieve user list: {:?}", err);
-                Err(AppCode::from(err))
-            }
-        }
+        self.user_domain.get_one(params).await.map_err(|e| {
+            error!("failed to retrieve user: id={}, error: {:?}", id, e);
+            AppCode::from(e)
+        })
     }
 }
 
@@ -155,31 +128,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_get_list_user_success() {
+    async fn test_get_user_looks_up_only_that_id() {
         let mut mock_user_domain = MockUserDomainTrait::new();
-        let user = create_test_user();
-        let pagination = Pagination {
-            current_page: 1,
-            current_elements: 1,
-            total_pages: 1,
-            total_elements: 1,
-            sort_by: vec![],
-        };
-
         mock_user_domain
-            .expect_get_list()
+            .expect_get_one()
             .times(1)
-            .returning(move |_| Ok((vec![user.clone()], pagination.clone())));
+            .withf(|p| p.id == Some(1))
+            .returning(|_| Ok(create_test_user()));
 
         let user_usecase = init(InitParam {
             user_domain: Arc::new(mock_user_domain),
         });
 
-        let result = user_usecase.get_list(UserDomParam::default()).await;
-
-        assert!(result.is_ok());
-        let (users, _) = result.unwrap();
-        assert_eq!(users.len(), 1);
-        assert_eq!(users[0].email, Some("test@example.com".to_string()));
+        assert_eq!(user_usecase.get(1).await.unwrap().id, 1);
     }
 }

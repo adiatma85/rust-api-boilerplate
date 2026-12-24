@@ -7,7 +7,7 @@ use crate::business::{
     domain::card::CardDomainTrait,
     entity::{
         card::{self, CardDomParam, CreateCardUseParam, UpdateCardUseParam},
-        response::AppCode,
+        response::{AppCode, Pagination},
     },
 };
 
@@ -16,7 +16,10 @@ use crate::business::{
 pub trait CardUsecaseTrait: Send + Sync {
     async fn create(&self, create_param: CreateCardUseParam) -> Result<card::Model, AppCode>;
     async fn get(&self, param: CardDomParam) -> Result<card::Model, AppCode>;
-    async fn get_list(&self, param: CardDomParam) -> Result<Vec<card::Model>, AppCode>;
+    async fn get_list(
+        &self,
+        param: CardDomParam,
+    ) -> Result<(Vec<card::Model>, Pagination), AppCode>;
 
     // This need to be changed in the future
     async fn update_one(
@@ -87,7 +90,10 @@ impl CardUsecaseTrait for CardUsecase {
         Ok(card)
     }
 
-    async fn get_list(&self, param: CardDomParam) -> Result<Vec<card::Model>, AppCode> {
+    async fn get_list(
+        &self,
+        param: CardDomParam,
+    ) -> Result<(Vec<card::Model>, Pagination), AppCode> {
         debug!("get card list request: {:?}", param);
 
         let (result, pagination) = self.card_domain.get_list(param).await.map_err(|e| {
@@ -95,14 +101,12 @@ impl CardUsecaseTrait for CardUsecase {
             AppCode::from(e)
         })?;
 
-        debug!("pagination details: {:?}", pagination);
-
         info!(
             "card list retrieved successfully: {} cards (page: {}/{})",
             pagination.current_elements, pagination.current_page, pagination.total_pages
         );
 
-        Ok(result)
+        Ok((result, pagination))
     }
 
     async fn update_one(
@@ -269,7 +273,8 @@ mod tests {
         let result = card_usecase.get_list(CardDomParam::default()).await;
 
         assert!(result.is_ok());
-        let cards = result.unwrap();
+        let (cards, pagination) = result.unwrap();
+        assert_eq!(pagination.total_elements, 1);
         assert_eq!(cards.len(), 1);
     }
 

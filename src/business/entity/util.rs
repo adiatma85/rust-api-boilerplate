@@ -1,13 +1,17 @@
+use schemars::JsonSchema;
 use serde::Deserialize;
-use utoipa::{IntoParams, ToSchema};
 
 // The raw query params coming from the URL
 // ?page=1&limit=15&disable_limit=true
-#[derive(Debug, Deserialize, Default, Clone, IntoParams, ToSchema, PartialEq)]
+#[derive(Debug, Deserialize, Default, Clone, JsonSchema, PartialEq)]
 #[serde(default)] // Allows fields to be missing (uses defaults)
 pub struct PaginationParams {
+    /// Page number, starting from 0
     pub page: Option<u64>,
+    /// Items per page, 10 if not set
+    #[schemars(range(min = 1, max = 100))]
     pub limit: Option<u64>,
+    /// Return everything on one page
     pub disable_limit: bool,
 }
 
