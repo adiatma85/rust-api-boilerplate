@@ -113,6 +113,7 @@ impl IntoActiveModel<ActiveModel> for CreateCardDomParam {
         ActiveModel {
             title: sea_orm::Set(self.title),
             description: sea_orm::Set(self.description),
+            user_id: sea_orm::Set(self.user_id),
             // The column has no default, and Model can't decode a NULL status
             card_status: sea_orm::Set(DEFAULT_CARD_STATUS.to_string()),
             // Don't set ID here, the DB handles auto-increment
@@ -215,12 +216,13 @@ mod tests {
     }
 
     #[test]
-    fn new_card_starts_as_todo() {
+    fn new_card_keeps_owner_and_starts_as_todo() {
         let am: ActiveModel = IntoActiveModel::into_active_model(CreateCardDomParam {
             title: "t".to_string(),
             description: None,
-            user_id: 1,
+            user_id: 7,
         });
+        assert_eq!(am.user_id, Set(7));
         assert_eq!(am.card_status, Set("todo".to_string()));
     }
 
