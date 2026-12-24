@@ -1,6 +1,7 @@
 mod business;
 mod config;
 mod helper;
+mod openapi;
 mod state;
 
 use std::{net::SocketAddr, sync::Arc};

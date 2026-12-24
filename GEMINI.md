@@ -34,7 +34,7 @@ This project uses **SOPS** with **age** for secret management.
 
 ### API Documentation
 -   **Swagger UI**: Available at `/swagger-ui` when the application is running.
--   **Spec**: The OpenAPI spec is generated using `utoipa` macros on handlers and models.
+-   **Spec**: Served at `/api-docs/openapi.json`. `src/openapi/` generates it from the handler types and validates requests against the same schemas.
 
 ## Development Conventions
 
