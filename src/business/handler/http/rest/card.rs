@@ -51,6 +51,7 @@ pub async fn get_card_list_handler(
         id: query.id,
         ids: query.ids,
         user_id: Some(user.user_id),
+        sort_by: query.sort_by.unwrap_or_default(),
         pagination: query.pagination,
     };
 

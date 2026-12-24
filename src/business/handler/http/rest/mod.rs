@@ -168,7 +168,13 @@ mod tests {
     use crate::{
         business::{
             domain::{Domain, card::MockCardDomainTrait, user::MockUserDomainTrait},
-            entity::{auth::Claims, card, error::AppError, response::Pagination, user},
+            entity::{
+                auth::Claims,
+                card::{self, CardSort},
+                error::AppError,
+                response::Pagination,
+                user,
+            },
             usecase,
         },
         state::AppStateInitParam,
@@ -310,7 +316,10 @@ mod tests {
             .iter()
             .map(|p| p["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names, ["disable_limit", "id", "ids", "limit", "page"]);
+        assert_eq!(
+            names,
+            ["disable_limit", "id", "ids", "limit", "page", "sort_by"]
+        );
     }
 
     #[tokio::test]
@@ -337,6 +346,7 @@ mod tests {
             .withf(|p| {
                 p.ids == Some(vec![1, 2])
                     && p.user_id == Some(7)
+                    && p.sort_by == [CardSort::CreatedAtDesc, CardSort::TitleAsc]
                     && p.pagination.limit == Some(5)
                     && !p.pagination.disable_limit
             })
@@ -351,7 +361,7 @@ mod tests {
                 Ok((vec![card()], pagination))
             });
 
-        let path = "/api/v1/cards?ids=1&ids=2&limit=5&user_id=1";
+        let path = "/api/v1/cards?ids=1&ids=2&limit=5&user_id=1&sort_by=-created_at&sort_by=title";
         let (status, _, res) = send(app(cards), request("GET", path, None)).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(res["data"][0]["id"], 1);
@@ -385,6 +395,12 @@ mod tests {
             ("GET", "/api/v1/cards?limit=0", None, "query.limit"),
             ("GET", "/api/v1/cards?page=1&page=2", None, "query.page"),
             ("GET", "/api/v1/cards?ids=1&ids=x", None, "query.ids.1"),
+            (
+                "GET",
+                "/api/v1/cards?sort_by=id&sort_by=user_id",
+                None,
+                "query.sort_by.1",
+            ),
         ];
         for (method, path, body, location) in cases {
             let req = request(method, path, body);
