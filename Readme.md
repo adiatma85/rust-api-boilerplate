@@ -31,7 +31,11 @@ make init
 
 ### 2. Configuration
 You need to configure the application before running it.
-- Create your own configuration file at `etc/cfg/conf.json`.
+- Copy the template, then set your database values and `creds.jwt_secret` (the app won't start while it is empty):
+  ```bash
+  cp etc/tpl/conf.template.json etc/cfg/conf.json
+  ```
+- Environment variables override the file: `APP__DATABASE__HOST` sets `database.host`.
 - **Note**: If you have access to the encrypted secrets, you can decrypt the local configuration using:
   ```bash
   make decrypt-local
@@ -48,6 +52,17 @@ Once configured, you can start the application with:
 ```bash
 make run
 ```
+
+### Run the Docker Image
+The published image only contains the placeholder settings from `etc/tpl/conf.template.json`. Pass your own values when you start it:
+```bash
+docker run -p 8080:8080 \
+  -e APP__DATABASE__HOST=host.docker.internal \
+  -e APP__DATABASE__PASSWORD=<password> \
+  -e APP__CREDS__JWT_SECRET=<secret> \
+  ghcr.io/adiatma85/rust-api-boilerplate:latest
+```
+You can also mount a config file at `/project/etc/cfg/conf.json`.
 
 ## 🛠️ Essential Make Commands
 
