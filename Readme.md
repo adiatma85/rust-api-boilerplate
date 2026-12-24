@@ -105,3 +105,7 @@ A breaking change (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) bumps the m
 **Repository setup:** in Settings → Actions → General, turn on "Allow GitHub Actions to create and approve pull requests". GitHub does not start CI on pull requests opened with the default token. To get CI on the release pull request, add a `RELEASE_PLZ_TOKEN` secret: a fine-grained token with read and write access to Contents and Pull requests.
 
 If a release build fails, run the "release" workflow manually from `main` before merging anything else.
+
+## 📄 License
+
+[MIT](LICENSE)
