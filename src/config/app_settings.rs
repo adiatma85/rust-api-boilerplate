@@ -1,3 +1,5 @@
+use std::net::IpAddr;
+
 use serde::Deserialize;
 
 use crate::config::{
@@ -10,7 +12,14 @@ pub struct AppMetadata {
     pub name: String,
     pub version: String,
     pub description: String,
+    // Use 0.0.0.0 inside a container, otherwise published ports can't reach the server
+    #[serde(default = "default_host")]
+    pub host: IpAddr,
     pub port: u16,
+}
+
+fn default_host() -> IpAddr {
+    IpAddr::from([127, 0, 0, 1])
 }
 
 #[derive(Deserialize)]
