@@ -5,8 +5,9 @@ use axum::{
     response::IntoResponse,
 };
 use jsonwebtoken::{DecodingKey, Validation, decode};
+use pakta::Problem;
 
-use crate::{business::entity::auth::Claims, openapi::Problem, state::AppState};
+use crate::{business::entity::auth::Claims, state::AppState};
 
 // Custom Header extraction helper
 pub async fn auth_middleware(

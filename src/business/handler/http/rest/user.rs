@@ -1,4 +1,5 @@
 use axum::{Extension, extract::State};
+use pakta::{Body, Problem};
 
 use crate::{
     business::{
@@ -11,7 +12,6 @@ use crate::{
         },
         handler::http::middleware::context::{Created, Reply, RequestContext},
     },
-    openapi::{Body, Problem},
     state::AppState,
 };
 

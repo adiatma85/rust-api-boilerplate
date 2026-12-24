@@ -16,6 +16,7 @@ use axum::{
     middleware as axum_middleware,
     routing::get,
 };
+use pakta::{Api, Problem, docs};
 
 use crate::{
     business::handler::http::{
@@ -29,11 +30,11 @@ use crate::{
             util::ping_handler,
         },
     },
-    openapi::{self, Problem, docs},
     state::AppState,
 };
 
 const OPENAPI_PATH: &str = "/api-docs/openapi.json";
+const BEARER_AUTH: &str = "bearer_auth";
 
 pub fn init_route(state: AppState) -> Router {
     let (api_router, api) = api(state.clone());
@@ -70,10 +71,12 @@ fn api(state: AppState) -> (Router<AppState>, OpenApi) {
         version: env!("CARGO_PKG_VERSION").to_string(),
         ..Default::default()
     };
-    openapi::build(info, || {
-        // Mount the v1 router under the "/api/v1" prefix
-        ApiRouter::new().nest("/api/v1", v1_routes(state))
-    })
+    Api::from_info(info)
+        .security_scheme(BEARER_AUTH, pakta::bearer("JWT"))
+        .build(|| {
+            // Mount the v1 router under the "/api/v1" prefix
+            ApiRouter::new().nest("/api/v1", v1_routes(state))
+        })
 }
 
 // --- 2. V1 Route Definition ---
@@ -143,7 +146,7 @@ fn v1_protected_routes(state: AppState) -> ApiRouter<AppState> {
                 ),
         );
 
-    openapi::document_bearer_auth(routes)
+    pakta::document_auth(routes, BEARER_AUTH)
         // Apply the auth middleware only to this sub-router
         .route_layer(axum_middleware::from_fn_with_state(
             state, // State passed explicitly for middleware construction

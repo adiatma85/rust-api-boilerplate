@@ -1,8 +1,9 @@
 use axum::http::StatusCode;
+use pakta::Problem;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::{business::entity::error::AppError, openapi::Problem};
+use crate::business::entity::error::AppError;
 
 // 1. The Main Wrapper
 // We use <T> to mimic "interface{}" or "any"
