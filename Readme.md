@@ -81,8 +81,8 @@ The `makefile` provides several commands to streamline development:
 
 `Cargo.toml` holds the version. [release-plz](https://release-plz.dev) keeps it up to date, so don't edit it by hand.
 
-1. Merge pull requests to `main` with [conventional commit](https://www.conventionalcommits.org) titles. Each merge publishes a staging pre-release (`vX.Y.Z-rc.N`).
-2. release-plz opens a release pull request that updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`, and refreshes it as more changes land.
+1. Merge pull requests to `main` with [conventional commit](https://www.conventionalcommits.org) titles. A merge that changes the app or its image publishes a staging pre-release (`vX.Y.Z-rc.N`).
+2. release-plz opens a release pull request that updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`, and refreshes it as more changes land. Commits like `ci:`, `docs:` and `chore:` don't open one on their own.
 3. Merge the release pull request to publish. `release.yaml` builds that commit, tags it `vX.Y.Z` and creates the GitHub release and Docker image.
 
 While the version is below 1.0, `fix:` bumps the patch number, and `feat:` or a breaking change bumps the minor number.
