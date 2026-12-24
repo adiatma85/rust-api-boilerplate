@@ -2,6 +2,7 @@
 name = "rust-api-boilerplate"
 version = "1.0.0"
 edition = "2024"
+license = "MIT"
 
 [dependencies]
 aide = { version = "0.15.1", features = ["axum", "axum-json", "swagger"] }
